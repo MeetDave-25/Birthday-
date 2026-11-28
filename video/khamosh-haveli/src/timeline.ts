@@ -25,6 +25,6 @@ export const NARRATION: Line[] = [
   {from: 690, to: 880, text: 'Lekin is haveli mein... woh akeli nahi thi.'},
   {from: 940, to: 1120, text: 'Phir usne woh album khola...'},
   {from: 1170, to: 1300, text: '...aur usme apni hi tasveer thi.'},
-  {from: 1420, to: 1495, text: 'Rhea... tum wapas aa gayi.', whisper: true},
-  {from: 1690, to: 1780, text: 'Kuch darwaze... band hi rehne chahiye.'},
+  {from: 1405, to: 1499, text: 'Rhea... tum wapas aa gayi.', whisper: true},
+  {from: 1685, to: 1795, text: 'Kuch darwaze... band hi rehne chahiye.'},
 ];

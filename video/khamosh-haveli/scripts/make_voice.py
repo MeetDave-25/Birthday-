@@ -1,11 +1,11 @@
-"""Hinglish narration for KHAMOSH HAVELI with free offline Piper voices (pip install piper-tts).
+"""Hinglish narration for KHAMOSH HAVELI with the free, offline Kokoro voice model (pip install kokoro-onnx).
 
-Voices come from the sherpa-onnx GitHub release "tts-models" (no API key):
-  vits-piper-hi_IN-rohan-medium      (narrator, male)
-  vits-piper-hi_IN-priyamvada-medium (ghost whisper, female)
+Model files come from the kokoro-onnx GitHub release (no API key):
+  kokoro-v1.0.onnx + voices-v1.0.bin
+Voices: hm_omega (narrator, Hindi male), hf_alpha (ghost, Hindi female).
 
 Usage:
-  python scripts/make_voice.py <models_dir>
+  python scripts/make_voice.py <dir with kokoro-v1.0.onnx and voices-v1.0.bin>
 Writes .voice/narration.wav (60 s, 48 kHz), then run:
   python scripts/make_soundtrack.py .voice/narration.wav && npm run render
 """
@@ -33,34 +33,35 @@ LINES = [
     (690, 880, 'लेकिन इस हवेली में, वो अकेली नहीं थी।', 'narrator'),
     (940, 1120, 'फिर उसने, वो एल्बम खोला।', 'narrator'),
     (1170, 1300, 'और उसमें, अपनी ही तस्वीर थी।', 'narrator'),
-    (1420, 1495, 'रिया, तुम वापस आ गई।', 'ghost'),
-    (1690, 1780, 'कुछ दरवाज़े, बंद ही रहने चाहिए।', 'narrator'),
+    (1405, 1499, 'रिया, तुम वापस आ गई।', 'ghost'),
+    (1685, 1795, 'कुछ दरवाज़े, बंद ही रहने चाहिए।', 'narrator'),
 ]
 
 VOICES = {
-    'narrator': ('vits-piper-hi_IN-rohan-medium', 'hi_IN-rohan-medium.onnx', 1.18),
-    'ghost': ('vits-piper-hi_IN-priyamvada-medium', 'hi_IN-priyamvada-medium.onnx', 1.25),
+    'narrator': ('hm_omega', 0.88),  # (voice, speed) - a little slower = more dramatic
+    'ghost': ('hf_alpha', 0.82),
 }
 
-# ffmpeg chains: narrator = deeper, warmer, close-mic trailer voice; ghost = airy, pitched, echoing whisper
+# Light, natural processing only (pitch-shifting and short echoes are what make TTS sound robotic).
+# Room reverb is added later in make_soundtrack.py.
 FX = {
-    'narrator': 'asetrate={sr}*0.94,aresample=48000,atempo=1.04,'
-    'equalizer=f=110:t=q:w=1:g=5,equalizer=f=3500:t=q:w=1.5:g=2,'
-    'acompressor=threshold=-20dB:ratio=3:attack=10:release=150,aecho=0.8:0.4:50:0.07',
-    'ghost': 'asetrate={sr}*0.93,aresample=48000,highpass=f=350,'
-    'aecho=0.8:0.7:120|240|420:0.35|0.25|0.15,tremolo=f=6:d=0.3,volume=0.9',
+    'narrator': 'highpass=f=60,equalizer=f=140:t=q:w=1.2:g=3,equalizer=f=4000:t=q:w=2:g=1.5,'
+    'acompressor=threshold=-22dB:ratio=2.5:attack=15:release=200',
+    'ghost': 'highpass=f=250,equalizer=f=6000:t=q:w=2:g=3,aecho=0.6:0.5:260|520:0.22|0.12,volume=0.9',
 }
 
-PIPER = Path(sys.executable).with_name('piper')
+_kokoro = None
 
 
 def synth(voice: str, text: str, out: Path):
-    d, onnx, length_scale = VOICES[voice]
-    base = MODELS / d
-    subprocess.run(
-        [str(PIPER), '-m', str(base / onnx), '-c', str(base / (onnx + '.json')), '--length-scale', str(length_scale), '-f', str(out)],
-        input=text.encode(), check=True, capture_output=True,
-    )
+    global _kokoro
+    from kokoro_onnx import Kokoro
+
+    if _kokoro is None:
+        _kokoro = Kokoro(str(MODELS / 'kokoro-v1.0.onnx'), str(MODELS / 'voices-v1.0.bin'))
+    name, speed = VOICES[voice]
+    samples, sr = _kokoro.create(text, voice=name, speed=speed, lang='hi')
+    sf.write(out, samples, sr)
 
 
 def duration(path: Path) -> float:
