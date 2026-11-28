@@ -163,6 +163,19 @@ wind = bp(noise(DUR), 150, 900) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.07 * t + 1))
 wind *= np.clip(1 - (t - 50) / 0.3, 0, 1) + np.clip((t - 51) / 0.1, 0, 1) * 0.6  # cut for jumpscare
 place(np.stack([wind, np.roll(wind, 900)], axis=1), 0)
 
+SCORE = Path(__file__).resolve().parent.parent / '.voice' / 'score.wav'
+USE_SCORE = SCORE.exists()
+if USE_SCORE:
+    ssr, sc = wavfile.read(SCORE)
+    if sc.dtype.kind == 'i':
+        sc = sc.astype(np.float64) / np.iinfo(sc.dtype).max
+    else:
+        sc = sc.astype(np.float64)
+    if ssr != SR:
+        sc = signal.resample_poly(sc, SR, ssr, axis=0)
+    sc = sc[:N] if len(sc) >= N else np.pad(sc, ((0, N - len(sc)), (0, 0)))
+    place(sc * 0.55, 0)
+
 # dark drone from 4s: low A + tritone + detuned, slowly growing
 drone = np.zeros(N)
 for f, g in ((55, 1.0), (55.4, 0.8), (77.8, 0.5), (110.3, 0.3), (164.8, 0.15)):
@@ -171,11 +184,12 @@ drone = lp(drone, 400) * 0.16
 shape = np.interp(t, [0, 4, 10, 30, 37.9, 38.0, 39.5, 44, 49.9, 50.0, 51.0, 51.1, 56, 59.5, 60],
                   [0, 0, 0.6, 0.9, 1.2, 0.0, 0.0, 1.3, 1.4, 0.0, 0.0, 1.2, 0.9, 0.3, 0])
 drone *= shape
-place(reverb(drone, 3.0, 0.3) * 0.16 * 3, 0)
+place(reverb(drone, 3.0, 0.3) * 0.16 * (1.2 if USE_SCORE else 3), 0)
 
 # high tension strings 22s-38s
 tens = screech(16.0, 1320) * np.interp(t_axis(16.0), [0, 6, 15.8, 16], [0, 0.5, 1, 0])
-place(reverb(tens, 3.0, 0.5) * 0.10, 22)
+if not USE_SCORE:
+    place(reverb(tens, 3.0, 0.5) * 0.10, 22)
 
 # ---------------------------------------------------------------- events (sync with timeline.ts)
 for k in range(4):  # clock ticks, then the clock stops
@@ -199,16 +213,17 @@ place(reverb(scream(0.5), 2.0, 0.5), 28.9, 0.35)  # ghost close sting
 for at in (31.5, 33.5, 35.5):
     place(page_turn(), at, 0.35)
 place(riser(4.0), 34.0, 0.3)
-place(reverb(boom(5.0, 80, 25), 3.0, 0.3), 38.0, 0.9)  # THE photo
+place(reverb(boom(5.0, 80, 25), 3.0, 0.3), 38.0, 0.55 if USE_SCORE else 0.9)  # THE photo
 place(reverb(screech(2.0, 660), 3.0, 0.5), 40.5, 0.22)  # eyes glow
 for k, at in enumerate((44.0, 45.5, 47.0, 48.5)):
-    place(reverb(boom(1.6, 90, 35), 2.5, 0.3), at, 0.6)
+    place(reverb(boom(1.6, 90, 35), 2.5, 0.3), at, 0.3 if USE_SCORE else 0.6)
     place(whoosh(1.0, rev=True), at - 1.0, 0.25)
 place(reverb(whisper(2.4), 2.5, 0.6), 47.4, 0.3)
 place(riser(1.6), 48.5, 0.35)
 place(reverb(scream(1.0), 2.0, 0.4), 50.4, 0.9)  # JUMP SCARE
-place(reverb(boom(5.0, 60, 22), 4.0, 0.5), 51.0, 1.0)  # title slam
-place(reverb(screech(4.0, 440), 4.0, 0.6), 51.0, 0.12)
+place(reverb(boom(5.0, 60, 22), 4.0, 0.5), 51.0, 0.6 if USE_SCORE else 1.0)  # title slam
+if not USE_SCORE:
+    place(reverb(screech(4.0, 440), 4.0, 0.6), 51.0, 0.12)
 place(boom(1.2, 140, 50), 58.6, 0.45)  # door shuts
 place(reverb(tick(), 3.0, 0.7)[:, 0], 59.3, 0.7)
 
@@ -222,10 +237,9 @@ if len(sys.argv) > 1:
     if sr != SR:
         vo = signal.resample_poly(vo, SR, sr)
     vo = vo[:N] if len(vo) >= N else np.pad(vo, (0, N - len(vo)))
-    duck = np.convolve(np.abs(vo) > 0.02, np.ones(SR // 5) / (SR // 5), 'same')
-    mix *= (1 - 0.5 * np.clip(duck, 0, 1))[:, None]
-    vo_st = reverb(vo, 1.2, 0.18)
-    mix += 0.9 * vo_st
+    env_ = np.convolve(np.abs(vo) > 0.03, np.ones(SR // 3) / (SR // 3), 'same')
+    mix *= (1 - 0.55 * np.clip(env_ * 1.5, 0, 1))[:, None]
+    mix += 1.0 * np.stack([vo, vo], axis=1)
 
 # master: soft clip + normalize
 mix = np.tanh(mix * 1.4)

@@ -13,8 +13,9 @@ for a story, is not alone in the corridor, and finds her own photograph in a
 | `src/timeline.ts` | Scene timings + narration lines (single source of truth) |
 | `src/scenes.tsx` | All 11 animated scenes (haveli, clock, corridor ghost, album, jump scare, title) |
 | `src/fx.tsx` | Film look: grain, letterbox, teal/amber grade, fog, dust, subtitles |
-| `scripts/make_soundtrack.py` | Synthesizes the score + all sound effects in sync |
-| `scripts/make_voice.py` / `make_voice.sh` | Hinglish narration with the free offline Kokoro voice model (narrator: hm_omega, ghost: hf_alpha), fitted to subtitle windows, then re-mixed |
+| `scripts/make_score.py` | Composes the orchestral trailer score (MIDI) and renders it with real sampled instruments (FluidR3 soundfont) |
+| `scripts/make_soundtrack.py` | Mixes score + sound effects + voice (music ducks under narration) |
+| `scripts/make_voice.py` / `make_voice.sh` | Trailer-style narration in short phrases with pauses: narrator, Rhea's dialogue and the ghost whisper; writes subtitle timings to `src/narration.json`, fitted to subtitle windows, then re-mixed |
 | `src/three/Plates.tsx` + `scripts/render-plates.sh` | Realistic 3D still plates (Three.js, PBR, shadows, bloom, DOF) |
 
 ## Commands
