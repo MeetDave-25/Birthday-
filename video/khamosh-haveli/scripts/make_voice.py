@@ -4,12 +4,19 @@ Model files come from the kokoro-onnx GitHub release (no API key):
   kokoro-v1.0.onnx + voices-v1.0.bin
 Voices: hm_omega (narrator, Hindi male), hf_alpha (ghost, Hindi female).
 
+Engines (VOICE_ENGINE env var):
+  google  - default: Google Translate's natural Hindi voice (no key; unofficial endpoint, personal use)
+  kokoro  - fully offline fallback
+
 Usage:
-  python scripts/make_voice.py <dir with kokoro-v1.0.onnx and voices-v1.0.bin>
+  [VOICE_ENGINE=kokoro] python scripts/make_voice.py <dir with kokoro-v1.0.onnx and voices-v1.0.bin>
 Writes .voice/narration.wav (60 s, 48 kHz), then run:
   python scripts/make_soundtrack.py .voice/narration.wav && npm run render
 """
 import json
+import os
+import urllib.parse
+import urllib.request
 import subprocess
 import sys
 from pathlib import Path
@@ -51,10 +58,21 @@ FX = {
 }
 
 _kokoro = None
+ENGINE = os.environ.get('VOICE_ENGINE', 'google')
+
+
+def synth_google(text: str, out: Path):
+    q = urllib.parse.urlencode({'ie': 'UTF-8', 'client': 'gtx', 'tl': 'hi', 'q': text})
+    req = urllib.request.Request('https://translate.googleapis.com/translate_tts?' + q, headers={'User-Agent': 'Mozilla/5.0'})
+    mp3 = out.with_suffix('.mp3')
+    mp3.write_bytes(urllib.request.urlopen(req, timeout=30).read())
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(mp3), str(out)], check=True)
 
 
 def synth(voice: str, text: str, out: Path):
     global _kokoro
+    if ENGINE == 'google':
+        return synth_google(text, out)
     from kokoro_onnx import Kokoro
 
     if _kokoro is None:
