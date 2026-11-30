@@ -1,8 +1,11 @@
 import React from 'react';
-import {AbsoluteFill, Easing, Img, interpolate, random, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Easing, Img, interpolate, OffthreadVideo, random, staticFile, useCurrentFrame} from 'remotion';
+import clips from './clips.json';
 import {Card, clamp, Dust, Fog} from './fx';
 
 const src = (id: string) => staticFile(`plates/${id}.jpg`);
+/** Video clips (AI-generated or depth-parallax) replace stills when present: {id: seconds}. */
+const CLIPS = clips as Record<string, number>;
 
 /** A rendered 3D plate with a slow camera move (scale + drift). */
 const Plate: React.FC<{
@@ -28,17 +31,26 @@ const Plate: React.FC<{
   const hy = Math.cos(f / 37) * 2 + Math.sin(f / 23) * 0.8;
   return (
     <AbsoluteFill style={{opacity, overflow: 'hidden'}}>
-      <Img
-        src={src(id)}
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          transform: `translate(${x + hx}px, ${y + hy}px) scale(${s})`,
-          transformOrigin: origin,
-          filter,
-        }}
-      />
+      {CLIPS[id] ? (
+        <OffthreadVideo
+          src={staticFile(`clips/${id}.mp4`)}
+          muted
+          playbackRate={Math.min(1, CLIPS[id] / (dur / 30))}
+          style={{width: '100%', height: '100%', objectFit: 'cover', transform: `translate(${x + hx}px, ${y + hy}px) scale(${s})`, transformOrigin: origin, filter}}
+        />
+      ) : (
+        <Img
+          src={src(id)}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            transform: `translate(${x + hx}px, ${y + hy}px) scale(${s})`,
+            transformOrigin: origin,
+            filter,
+          }}
+        />
+      )}
     </AbsoluteFill>
   );
 };
@@ -108,7 +120,31 @@ export const CorridorP: React.FC = () => {
     <AbsoluteFill style={{background: '#000', opacity: o}}>
       <Plate id="corr-dim" {...common} />
       <Plate id="corr-bright" {...common} opacity={candle(f, 5)} />
-      <Plate id="corr-ghost-far" {...common} opacity={ghostFar} />
+      <Plate id="corr-ghost-far" {...common} opacity={ghostFar * interpolate(f, [100, 112], [1, 0], clamp)} />
+      {/* she drifts towards the camera, flickering, then vanishes when the candles die */}
+      {f >= 104 && f < 143 ? (
+        <AbsoluteFill style={{pointerEvents: 'none'}}>
+          {(() => {
+            const t = interpolate(f, [104, 143], [0, 1], {...clamp, easing: Easing.in(Easing.quad)});
+            const h = 150 + t * 420; // perspective: grows as she approaches
+            const flick = f > 120 && f < 124 ? 0.12 : 0.78 + 0.22 * Math.sin(f * 1.7);
+            const sway = Math.sin(f / 6) * 6 * t;
+            return (
+              <Img
+                src={staticFile('sprites/ghost.png')}
+                style={{
+                  position: 'absolute',
+                  left: 960 - (h * 0.42) / 2 + sway,
+                  top: 560 - h * 0.42,
+                  height: h,
+                  opacity: flick * interpolate(f, [104, 112, 138, 143], [0, 1, 1, 0], clamp),
+                  filter: `blur(${1.2 - t * 0.8}px) brightness(1.15) drop-shadow(0 0 ${10 + t * 18}px rgba(190,225,240,0.55))`,
+                }}
+              />
+            );
+          })()}
+        </AbsoluteFill>
+      ) : null}
       {dark ? <Plate id="corr-dark" {...common} /> : null}
       {near ? <Plate id="corr-ghost-near" zoom={[1.15, 1.3]} dur={22} shake={18} /> : null}
       <Fog opacity={0.16} y={82} color="160,130,100" />

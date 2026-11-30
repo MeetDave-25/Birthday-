@@ -26,3 +26,12 @@ npm run studio                            # live preview / tweak in the browser
 npm run render                            # -> out/khamosh-haveli.mp4
 bash scripts/make_voice.sh && npm run render   # with spoken narration
 ```
+
+## Moving shots
+- **Depth parallax (runs anywhere, CPU):** `python scripts/make_motion_clips.py depth_anything_v2_vits.onnx`
+  uses Depth Anything V2 (ONNX, from github.com/fabio-sim/Depth-Anything-ONNX releases) to turn every still
+  into a real 3D camera move -> `public/clips/*.mp4` + `src/clips.json`.
+- **Real AI video (free GPU):** open `colab/khamosh_haveli_ai_video.ipynb` in Google Colab
+  ([direct link](https://colab.research.google.com/github/MeetDave-25/Birthday-/blob/ccr-7866fe0d-e1qjfp/video/khamosh-haveli/colab/khamosh_haveli_ai_video.ipynb)),
+  choose a T4 GPU, Run all. It animates each still with LTX-Video and downloads `khamosh_clips.zip`.
+  Then: `bash scripts/import_ai_clips.sh khamosh_clips.zip && npm run render`.

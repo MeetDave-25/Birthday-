@@ -1,0 +1,18 @@
+{
+ "corr-bright": 9,
+ "ext": 7,
+ "ext-ghost": 7,
+ "gate": 7,
+ "clock-a": 7,
+ "clock-b": 7,
+ "corr-dim": 9,
+ "corr-ghost-far": 9,
+ "corr-ghost-near": 2,
+ "corr-dark": 9,
+ "album-1": 9,
+ "album-2": 9,
+ "photo": 7,
+ "photo-eyes": 7,
+ "title-a": 6,
+ "title-b": 6
+}
