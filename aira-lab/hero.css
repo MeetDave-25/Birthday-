@@ -82,16 +82,16 @@ body {
   transform: translateX(-50%);
 }
 .sun {
-  position: absolute; left: 50%; top: 52%;
-  width: min(520px, 70vw); aspect-ratio: 1; border-radius: 50%;
+  position: absolute; left: 50%; top: 44%;
+  width: min(580px, 74vw); aspect-ratio: 1; border-radius: 50%;
   transform: translate(-50%, -50%);
   background: radial-gradient(circle at 35% 30%, var(--accent-2), var(--accent) 55%, #d63a12 100%);
   box-shadow: 0 0 120px #ff5a2c55;
   transition: background .6s, box-shadow .6s;
 }
 .orbit {
-  position: absolute; left: 50%; top: 38%;
-  width: min(380px, 55vw); aspect-ratio: 1; border-radius: 50%;
+  position: absolute; left: 50%; top: 34%;
+  width: min(470px, 62vw); aspect-ratio: 1; border-radius: 50%;
   transform: translate(-50%, -50%);
   border: 2px dashed #ffffffaa;
   animation: spin 30s linear infinite;

@@ -12,32 +12,30 @@ python3 -m http.server 8000   # then open http://localhost:8000
 (It has to be served over http; opening the file directly blocks ES modules.)
 
 ## Files
-- `index.html` – layout
-- `hero.css` – styling (colors live in `:root`)
-- `mascot.js` – loads the character and handles every interaction
-- `models/aira.glb` – the 3D character (made in Blender, ~1 MB)
-- `blender/build_mascot.py` – the Blender script that builds `aira.glb`
-- `vendor/` – three.js r170 + GLTFLoader kept locally (MIT, see THREE-LICENSE), so there is no CDN dependency
+- `index.html` – the hero (uses your AI character art)
+- `hero.css` – styling (colours live in `:root`)
+- `mascot.js` – the "3D photo" renderer and every interaction
+- `assets/aira-color.webp` – character cut out from its background (rembg + BiRefNet)
+- `assets/aira-depth.png` – AI depth map (Depth Anything V2) that powers the 3D effect
+- `tools/prepare_art.py` – makes both files from any new character picture
+- `blender.html`, `mascot-blender.js`, `models/aira.glb`, `blender/build_mascot.py` – the earlier
+  fully-3D Blender mascot, kept as an alternative version
+- `vendor/` – three.js r170 kept locally (MIT, see THREE-LICENSE)
 
-## Rebuilding / editing the character
-```bash
-pip install bpy                       # Blender as a Python module (free)
-python3 aira-lab/blender/build_mascot.py
-```
-Colours are in the `MAT` table at the top of the script; face shape in `head_shape()`;
-hair in the `tufts` section. You can also open the `.glb` in Blender, sculpt it by hand and
-re-export, as long as you keep these node names: Head, EyeL/EyeR, LidL/LidR, BrowL/BrowR,
-Mouth (shape keys Smile, Open, Sad), Glasses, Nose.
+## How the 3D effect works
+The picture is drawn on a WebGL plane. A shader shifts each pixel by its depth when the
+pointer moves (parallax), lights it from the cursor using normals from the depth map, moves
+the irises inside the eye areas, and draws eyelids for blinks/winks. Eye positions and skin
+colours are set at the top of `mascot.js`.
 
 ## Interactions
 | Do this | Aira does this |
 |---|---|
-| Move the mouse | head and eyes follow you; wanders around when you stop |
-| Click the face | squash-and-stretch bounce, new expression and speech bubble, poke counter |
-| Click the nose / hair / headphones / badge | special reactions |
-| Drag | spins, then springs back |
-| Hover Zoom / Stretch / Think / Design / Focus / Unique | camera zoom, bouncing, thinking pose, color-cycling sun, glasses, wink and spin |
+| Move the mouse | head turns in 3D, eyes follow you, light follows the cursor; looks around when you stop |
+| Click | bounce + speech bubble; nose, eyes, smile, hair, AL badge, sleeve and hoodie each have their own line and blink/wink/glitch |
+| Drag | swivels, then springs back |
+| Hover Zoom / Stretch / Think / Design / Focus / Unique | zoom to face, bouncing, looks up thinking, colour-cycling light, spotlight, glitch + wink |
 
-## Swapping in an AI-made model later
-If you make a model with Meshy / Tripo / Hunyuan3D, replace `models/aira.glb` and name
-its head node `Head` (and eyes `EyeL`/`EyeR` if it has separate eyes) so the follow code finds them.
+## Using a new character picture
+1. Run `tools/prepare_art.py` on the new image (see the top of that file).
+2. Update `EYE_L`, `EYE_R`, `EYE_ANGLE` and the skin colours `uSkinL` / `uSkinR` in `mascot.js`.

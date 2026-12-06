@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aira Lab — Blender mascot version</title>
+  <meta name="description" content="Aira Lab: we design interactive 3D experiences people want to play with." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="hero.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <main class="hero" id="hero">
+    <!-- NAV : logo left, search right (from your sketch) -->
+    <header class="nav">
+      <a class="logo" href="#"><span class="logo-dot"></span>aira<b>·</b>lab</a>
+      <nav class="links">
+        <a href="#">Work</a><a href="#">Lab</a><a href="#">Studio</a><a href="#contact">Contact</a>
+      </nav>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" placeholder="Search the lab…" aria-label="Search" />
+      </label>
+    </header>
+
+    <!-- Giant wordmark behind the mascot -->
+    <h1 class="wordmark" aria-label="Aira Lab">
+      <span>AIRA</span><span>LAB</span>
+    </h1>
+
+    <!-- 3D stage -->
+    <div class="stage" id="stage">
+      <div class="sun" id="sun"></div>
+      <div class="orbit"></div>
+      <canvas id="mascot" aria-label="Interactive 3D mascot. Move your pointer, click or drag."></canvas>
+      <div class="bubble" id="bubble">Hey! Poke me 👀</div>
+    </div>
+
+    <!-- LEFT column : keyword list (zoom / stretch / think / design / focus / unique) -->
+    <aside class="left">
+      <p class="eyebrow">● Interactive 3D studio. 2 slots open for Jan.</p>
+      <h2 class="tagline">We build faces<br/>people want to <em>play</em> with.</h2>
+      <ul class="moods" id="moods">
+        <li data-mood="zoom">Zoom</li>
+        <li data-mood="stretch">Stretch</li>
+        <li data-mood="think">Think</li>
+        <li data-mood="design">Design</li>
+        <li data-mood="focus">Focus</li>
+        <li data-mood="unique">Unique</li>
+      </ul>
+      <a class="cta" href="#contact">Start a project <span>→</span></a>
+    </aside>
+
+    <!-- RIGHT column : interactive 3D face annotation + stats -->
+    <aside class="right">
+      <p class="note">interactive<br/>3D face ↙<br/><span>(Aira-Lab)</span></p>
+      <div class="stats">
+        <div><strong data-count="128">0</strong><small>Worlds built</small></div>
+        <div><strong data-count="42">0</strong><small>Brands animated</small></div>
+        <div><strong id="pokes">0</strong><small>Pokes today</small></div>
+        <div><strong class="hot">∞</strong><small>Curiosity</small></div>
+      </div>
+      <div class="meter">
+        <span>Mood</span>
+        <div class="bar"><i id="moodBar"></i></div>
+        <b id="moodPct">60%</b>
+      </div>
+      <form class="mail" onsubmit="event.preventDefault(); this.querySelector('button').textContent='✓';">
+        <input type="email" placeholder="you@studio.com" aria-label="Email" required />
+        <button>Join</button>
+      </form>
+    </aside>
+
+    <!-- bottom band -->
+    <footer class="band" id="contact">
+      <div class="track">
+        <span>Three.js</span>•<span>WebGL</span>•<span>Motion design</span>•<span>Brand mascots</span>•<span>Interactive sites</span>•<span>hello@aira-lab.in</span>•
+        <span>Three.js</span>•<span>WebGL</span>•<span>Motion design</span>•<span>Brand mascots</span>•<span>Interactive sites</span>•<span>hello@aira-lab.in</span>•
+      </div>
+    </footer>
+
+    <p class="hint">move · click · drag</p>
+  </main>
+
+  <script type="module" src="mascot-blender.js"></script>
+</body>
+</html>

@@ -1,8 +1,10 @@
-// Aira Lab — interactive 3D mascot hero
-// Built procedurally with three.js (no model files needed). Swap in a GLB later if you like.
+// Aira Lab — interactive "3D photo" mascot hero
+// The character art (assets/aira-color.webp) is turned into a living 3D bust with an
+// AI depth map (assets/aira-depth.png, made with Depth Anything V2):
+//   • depth parallax + perspective tilt follows the pointer (feels like the head turns)
+//   • eyes follow the pointer, blink and wink (done in the shader, no extra art needed)
+//   • light that moves with the cursor, squash & stretch, glitch, spotlight moods
 import * as THREE from 'three';
-import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 
 const canvas = document.getElementById('mascot');
 const stage = document.getElementById('stage');
@@ -13,84 +15,180 @@ const moodPct = document.getElementById('moodPct');
 const pokesEl = document.getElementById('pokes');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- renderer / scene / camera ---------- */
+/* ---------- image facts (pixel coords in the 1122×1402 art) ---------- */
+const IMG = { w: 1122, h: 1402 };
+const EYE_L = { c: [434, 501], r: [52, 38] };
+const EYE_R = { c: [622, 462], r: [55, 37] };
+const EYE_ANGLE = -0.2;           // head is tilted, so eyes sit on a slanted line
+const REGIONS = [                 // click targets (pixel boxes)
+  { name: 'nose',  x: [480, 580], y: [500, 580] },
+  { name: 'eyes',  x: [380, 680], y: [420, 545] },
+  { name: 'smile', x: [460, 650], y: [580, 650] },
+  { name: 'badge', x: [620, 790], y: [1150, 1250] },
+  { name: 'sleeve', x: [960, 1080], y: [1200, 1330] },
+  { name: 'hair',  x: [180, 920], y: [30, 400] },
+  { name: 'hoodie', x: [0, 1122], y: [700, 1402] },
+];
+
+/* ---------- renderer ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-
 const scene = new THREE.Scene();
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.6;
+const camera = new THREE.PerspectiveCamera(25, 1, 0.1, 50);
+const TAN = Math.tan(THREE.MathUtils.degToRad(12.5));
 
-const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-const CAM_Z = 10;
-camera.position.set(0, 0.1, CAM_Z);
-
-const key = new THREE.DirectionalLight(0xfff1e0, 2.4);
-key.position.set(-3, 4, 5);
-const rim = new THREE.DirectionalLight(0xff7a3c, 3.0);
-rim.position.set(4, 2, -4);
-const fill = new THREE.HemisphereLight(0xcfeee2, 0x2a1a12, 0.7);
-scene.add(key, rim, fill);
-
-/* ---------- character (Blender-made GLB, see blender/build_mascot.py) ---------- */
-const character = new THREE.Group();
-scene.add(character);
-const rig = {};            // named nodes from the GLB
-const mouthMeshes = [];    // meshes carrying Smile / Open / Sad morphs
+const loader = new THREE.TextureLoader();
+const colorTex = loader.load('assets/aira-color.webp', () => { ready = true; stage.classList.add('loaded'); });
+const depthTex = loader.load('assets/aira-depth.png');
+for (const t of [colorTex, depthTex]) {
+  t.colorSpace = THREE.NoColorSpace;   // shader writes the art's own sRGB values straight out
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = 4;
+}
 let ready = false;
 
-new GLTFLoader().load('models/aira.glb', (gltf) => {
-  const root = gltf.scene;
-  root.traverse((o) => {
-    if (o.name) rig[o.name] = rig[o.name] || o;
-    if (o.isMesh && o.morphTargetDictionary && 'Smile' in o.morphTargetDictionary) mouthMeshes.push(o);
-    if (o.isMesh && o.material) {
-      o.material.envMapIntensity = 0.9;
-      if (o.material.name === 'Shine') o.material.toneMapped = false;
-    }
-  });
-  for (const k of ['BrowL', 'BrowR']) rig[k].userData.base = rig[k].position.clone();
-  rig.Glasses.scale.setScalar(0.001);
-  character.add(root);
-  ready = true;
-  stage.classList.add('loaded');
-}, undefined, (err) => { console.error(err); say('Couldn’t load my 3D body 😢'); });
+const uniforms = {
+  uColor: { value: colorTex },
+  uDepth: { value: depthTex },
+  uImg: { value: new THREE.Vector2(IMG.w, IMG.h) },
+  uMouse: { value: new THREE.Vector2() },     // parallax / light direction
+  uLook: { value: new THREE.Vector2() },      // where the eyes look
+  uBlink: { value: new THREE.Vector2() },     // left, right (0 open … 1 shut)
+  uEyeL: { value: new THREE.Vector4(...EYE_L.c, ...EYE_L.r) },
+  uEyeR: { value: new THREE.Vector4(...EYE_R.c, ...EYE_R.r) },
+  uEyeAngle: { value: EYE_ANGLE },
+  uGlitch: { value: 0 },
+  uFocus: { value: 0 },
+  uLightCol: { value: new THREE.Color('#ff7a3c') },
+  uTime: { value: 0 },
+  uSkinL: { value: new THREE.Vector3(172, 100, 65).divideScalar(255) },
+  uSkinR: { value: new THREE.Vector3(179, 106, 69).divideScalar(255) },
+};
 
-const ancestorNamed = (o, names) => { for (; o; o = o.parent) if (names.includes(o.name)) return o.name; return null; };
+const material = new THREE.ShaderMaterial({
+  uniforms,
+  transparent: true,
+  depthWrite: false,
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: /* glsl */`
+    uniform sampler2D uColor, uDepth;
+    uniform vec2 uImg, uMouse, uLook, uBlink;
+    uniform vec4 uEyeL, uEyeR;
+    uniform float uEyeAngle, uGlitch, uFocus, uTime;
+    uniform vec3 uLightCol, uSkinL, uSkinR;
+    varying vec2 vUv;
+
+    vec2 toPx(vec2 uv) { return vec2(uv.x, 1.0 - uv.y) * uImg; }
+    vec2 toUv(vec2 px) { px /= uImg; return vec2(px.x, 1.0 - px.y); }
+    mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+
+    // eye: moves the iris toward uLook and draws an eyelid for blinks
+    void eye(vec2 px, vec4 E, float blink, vec3 skinCol, inout vec2 samplePx, inout float lid, inout float lash, inout vec3 lidCol) {
+      vec2 c = E.xy, r = E.zw;
+      vec2 p = rot(-uEyeAngle) * (px - c);
+      vec2 q = p / r;
+      float L = length(q);
+      float f = smoothstep(1.05, 0.25, L);
+      samplePx -= rot(uEyeAngle) * vec2(uLook.x * 10.0, -uLook.y * 6.0) * f;
+      if (blink > 0.01) {
+        vec2 qb = q / vec2(1.22, 1.3);                       // lid is a bit bigger than the eye
+        float Lb = length(qb);
+        float edge = mix(-1.35, 0.9, blink) + mix(0.35, -0.4, blink) * q.x * q.x;
+        float inside = smoothstep(1.0, 0.82, Lb);
+        float l = smoothstep(edge + 0.05, edge - 0.05, q.y) * inside;
+        if (l > lid) {
+          lid = l;
+          float shade = mix(0.78, 1.0, smoothstep(0.0, 0.9, edge - q.y));   // crease shadow near the lashes
+          lidCol = skinCol * shade * (1.0 - 0.06 * q.x * q.x);
+        }
+        lash = max(lash, smoothstep(0.14, 0.04, abs(q.y - edge)) * smoothstep(1.0, 0.75, Lb) * smoothstep(0.3, 0.7, blink));
+      }
+    }
+
+    void main() {
+      // depth parallax (two refinement steps)
+      vec2 k = uMouse * vec2(0.032, 0.022);
+      float d = texture2D(uDepth, vUv).r;
+      vec2 uv = vUv + k * (d - 0.55);
+      d = texture2D(uDepth, uv).r;
+      uv = vUv + k * (d - 0.55);
+
+      vec2 px = toPx(uv);
+      vec2 spx = px;
+      vec3 lidCol = vec3(0.0);
+      float lid = 0.0, lash = 0.0;
+      eye(px, uEyeL, uBlink.x, uSkinL, spx, lid, lash, lidCol);
+      eye(px, uEyeR, uBlink.y, uSkinR, spx, lid, lash, lidCol);
+
+      // glitch: slice offsets + RGB split
+      if (uGlitch > 0.001) {
+        float band = floor(px.y / 18.0);
+        float n = fract(sin(band * 91.7 + floor(uTime * 14.0) * 7.3) * 4375.5);
+        spx.x += (n - 0.5) * 40.0 * uGlitch * step(0.6, n);
+      }
+      vec4 col = texture2D(uColor, toUv(spx));
+      if (uGlitch > 0.001) {
+        col.r = texture2D(uColor, toUv(spx + vec2(8.0, 0.0) * uGlitch)).r;
+        col.b = texture2D(uColor, toUv(spx - vec2(8.0, 0.0) * uGlitch)).b;
+      }
+
+      // eyelids
+      if (lid > 0.0) {
+        col.rgb = mix(col.rgb, lidCol, lid);
+      }
+      col.rgb = mix(col.rgb, vec3(0.07, 0.04, 0.03), lash * 0.92);
+
+      // light that follows the cursor, using normals from the depth map
+      float e = 2.5 / uImg.x;
+      float dx = texture2D(uDepth, uv + vec2(e, 0.0)).r - texture2D(uDepth, uv - vec2(e, 0.0)).r;
+      float dy = texture2D(uDepth, uv + vec2(0.0, e)).r - texture2D(uDepth, uv - vec2(0.0, e)).r;
+      vec3 n = normalize(vec3(-dx * 14.0, -dy * 14.0, 1.0));
+      vec3 Ld = normalize(vec3(uMouse.x, uMouse.y, 0.7));
+      float diff = max(dot(n, Ld), 0.0);
+      col.rgb *= 0.9 + 0.16 * diff;
+      col.rgb += uLightCol * pow(1.0 - n.z, 1.5) * max(dot(n.xy, Ld.xy), 0.0) * 0.9;
+
+      // focus spotlight on the face
+      if (uFocus > 0.001) {
+        float s = smoothstep(260.0, 120.0, distance(px, vec2(540.0, 500.0)));
+        col.rgb *= mix(1.0, 0.25 + 0.75 * s, uFocus);
+      }
+      gl_FragColor = vec4(col.rgb, col.a);
+    }
+  `,
+});
+
+const PLANE_H = 2, PLANE_W = PLANE_H * IMG.w / IMG.h;
+const geo = new THREE.PlaneGeometry(PLANE_W, PLANE_H, 1, 1);
+geo.translate(0, PLANE_H / 2, 0);                  // pivot at the bottom (for squash & stretch)
+const bust = new THREE.Mesh(geo, material);
+const rig = new THREE.Group();
+rig.add(bust);
+scene.add(rig);
 
 // zig-zag energy waves either side of the head (the squiggles in the sketch)
-const waveMat = new THREE.MeshStandardMaterial({ color: 0x9fe3c6, emissive: 0x9fe3c6, emissiveIntensity: 0.6, roughness: 0.4 });
+const waveMat = new THREE.MeshBasicMaterial({ color: 0x9fe3c6 });
 const waves = [];
 for (const s of [-1, 1]) {
   const pts = [];
-  for (let i = 0; i <= 6; i++) pts.push(new THREE.Vector3((i % 2 ? 0.25 : -0.25), i * 0.22, 0));
-  const w = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.025, 8), waveMat);
-  w.position.set(s * 2.0, -0.1, -0.3);
-  scene.add(w); waves.push(w);
+  for (let i = 0; i <= 6; i++) pts.push(new THREE.Vector3((i % 2 ? 0.09 : -0.09), i * 0.07, 0));
+  const w = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.009, 8), waveMat);
+  w.position.set(s * 0.78, 1.25, -0.15);
+  rig.add(w); waves.push(w);
 }
 
-/* ---------- interaction state ---------- */
-const pointer = new THREE.Vector2(0, 0);        // -1..1 across the window
-const look = new THREE.Vector2(0, 0);           // smoothed
+/* ---------- state ---------- */
+const pointer = new THREE.Vector2();
+const look = new THREE.Vector2();
+const idle = new THREE.Vector2();
 let lastMove = performance.now();
-let idleTarget = new THREE.Vector2();
-
-const expr = {      // current -> target lerp
-  cur: { lidL: -1.1, lidR: -1.1, browY: 0, browTilt: 0, smile: 0.2, oh: 0, sad: 0, glasses: 0 },
-  tgt: { lidL: -1.1, lidR: -1.1, browY: 0, browTilt: 0, smile: 0.2, oh: 0, sad: 0, glasses: 0 },
-};
-const BASE = { ...expr.tgt };
-let blinkUntil = 0, nextBlink = performance.now() + 2000;
-let squash = { s: 1, v: 0 };
-let spin = { angle: 0, v: 0, extra: 0 };
-let camZoom = 0, camZoomTgt = 0;
-let mood = 60, pokes = 0;
-let exprTimer = 0;
-let activeMood = null;
+let blink = { l: 0, r: 0, tl: 0, tr: 0 }, nextBlink = performance.now() + 2500, blinkEnd = 0, winkUntil = 0, winkSide = 'l';
+let squash = { s: 1, v: 0 }, spin = { a: 0, v: 0 };
+let zoom = 0, zoomT = 0, glitch = 0, glitchT = 0, focus = 0, focusT = 0;
+let mood = 60, pokes = 0, activeMood = null, designTick = 0, designIdx = 0;
 
 const say = (text) => {
   bubble.textContent = text;
@@ -103,33 +201,25 @@ const setMood = (delta) => {
   moodBar.style.background = mood > 80 ? '#ff5a2c' : mood > 40 ? '#9fe3c6' : '#ffb547';
   moodPct.textContent = Math.round(mood) + '%';
 };
-const express = (patch, ms = 1400) => {
-  Object.assign(expr.tgt, BASE, patch);
-  clearTimeout(exprTimer);
-  if (ms) exprTimer = setTimeout(() => { if (!activeMood) Object.assign(expr.tgt, BASE); }, ms);
-};
-const boing = (amt = 0.18) => { squash.v -= amt; };
+const boing = (amt = 0.06) => { squash.v -= amt; };
+const wink = (side = 'l', ms = 700) => { winkSide = side; winkUntil = performance.now() + ms; };
 
 addEventListener('pointermove', (e) => {
   pointer.set((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
   lastMove = performance.now();
 });
 
-/* drag to spin, click to poke */
+/* drag to swivel, click to poke */
 let down = null;
-canvas.addEventListener('pointerdown', (e) => {
-  down = { x: e.clientX, t: performance.now(), moved: 0 };
-  canvas.setPointerCapture(e.pointerId);
-});
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => {
   if (!down) return;
-  const dx = e.clientX - down.x;
-  down.x = e.clientX; down.moved += Math.abs(dx);
-  spin.v += dx * 0.004;
+  const dx = e.clientX - down.x; down.x = e.clientX; down.moved += Math.abs(dx);
+  spin.v += dx * 0.0012;
 });
 canvas.addEventListener('pointerup', (e) => {
   if (down && down.moved < 6) poke(e);
-  else if (down) { say('Wheeee! 🌀'); setMood(4); }
+  else if (down) { say('Whoa, easy! 😵‍💫'); setMood(3); }
   down = null;
 });
 
@@ -137,67 +227,55 @@ const ray = new THREE.Raycaster();
 function poke(e) {
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const hit = ray.intersectObject(character, true)[0];
+  const hit = ray.intersectObject(bust)[0];
   if (!hit) return;
-  pokes++; pokesEl.textContent = pokes; setMood(6);
-  boing(0.22);
-  const obj = hit.object;
-  const part = ancestorNamed(obj, ['Nose', 'HairTufts', 'HairCap', 'Headphones', 'Badge', 'BadgeText', 'Glasses']);
-  if (part === 'Nose') { express({ lidL: -0.55, lidR: -0.55, oh: 1, smile: 0, browY: 0.08 }); say("Hey! That's my nose 👃"); return; }
-  if (part === 'HairTufts' || part === 'HairCap') { express({ lidL: -0.5, lidR: -0.5, smile: 0.6, browY: 0.08 }); say('Careful, the hair took 2 hours 💇'); return; }
-  if (part === 'Headphones') { express({ smile: 1, lidL: -0.35, lidR: -0.35 }); say('Now playing: lo-fi beats to build to 🎧'); return; }
-  if (part === 'Badge' || part === 'BadgeText') { express({ smile: 0.85 }); say('Aira Lab, est. 2026 🧪'); return; }
-  const lines = [
-    ['Hehe, that tickles 😆', { lidL: -0.35, lidR: -0.35, smile: 1 }],
-    ["Wanna build something weird? 😉", { lidL: 1.45, smile: 0.85, browTilt: 0.2 }],
-    ['Ooh! A visitor! 👋', { oh: 1, smile: 0, browY: 0.1 }],
-    ['I was made in a lab. Literally.', { browY: 0.05, browTilt: -0.25 }],
-  ];
-  const [text, face] = lines[pokes % lines.length];
-  express(face); say(text);
+  const x = hit.uv.x * IMG.w, y = (1 - hit.uv.y) * IMG.h;
+  const region = REGIONS.find(g => x >= g.x[0] && x <= g.x[1] && y >= g.y[0] && y <= g.y[1]);
+  pokes++; pokesEl.textContent = pokes; setMood(6); boing();
+  const lines = {
+    nose:   ["Boop! That's my nose 👃", () => { blink.tl = blink.tr = 1; setTimeout(() => (blink.tl = blink.tr = 0), 260); }],
+    eyes:   ['Hey! Eyes are not buttons 👀', () => { blink.tl = blink.tr = 1; setTimeout(() => (blink.tl = blink.tr = 0), 200); }],
+    smile:  ['Thanks, I practise this smile daily 😁', () => wink('r')],
+    badge:  ['AL = Aira Lab. We build cool stuff 🧪', () => wink('l')],
+    sleeve: ['Limited edition hoodie 😎', () => wink('r')],
+    hair:   ['Careful with the hair! Took hours 💇', () => { glitchT = 0.6; setTimeout(() => (glitchT = 0), 250); }],
+    hoodie: ['Comfy, right? Mint is my colour 💚', () => wink('l')],
+  };
+  const [text, act] = lines[region?.name] || ['Hehe, that tickles 😆', () => wink('l')];
+  say(text); act();
 }
-
 
 /* keyword list -> moods */
 const moodsEl = document.getElementById('moods');
-const MOODS = {
-  zoom:    { say: 'Zooooom 🔍', face: { oh: 1, smile: 0, browY: 0.1, lidL: -1.3, lidR: -1.3 }, zoom: 2.6 },
-  stretch: { say: 'Boing boing! 🤸', face: { smile: 1, lidL: -0.4, lidR: -0.4 }, stretch: true },
-  think:   { say: 'Hmm… thinking 🤔', face: { browTilt: 0.35, smile: 0, sad: 0.6, lidL: -0.8, lidR: -0.8 }, lookAt: [0.6, 0.6] },
-  design:  { say: 'Every pixel on purpose 🎨', face: { smile: 0.85 }, design: true },
-  focus:   { say: 'Focus mode: ON 🤓', face: { glasses: 1, browY: -0.03, smile: 0.35 } },
-  unique:  { say: 'One of one. ✨', face: { lidL: 1.45, smile: 1 }, spin: true },
-};
 const sunColors = ['#ff5a2c', '#7c5cff', '#00b894', '#ffb547', '#ff4f9a'];
-let designTick = 0, designIdx = 0;
-
+const MOODS = {
+  zoom:    { say: 'Zooooom 🔍', on() { zoomT = 1; } },
+  stretch: { say: 'Boing boing! 🤸', on() { boing(0.12); } },
+  think:   { say: 'Hmm… thinking 🤔', lookAt: [0.7, 0.8] },
+  design:  { say: 'Every pixel on purpose 🎨' },
+  focus:   { say: 'Focus mode: ON 🎯', on() { focusT = 1; } },
+  unique:  { say: 'One of one. ✨', on() { glitchT = 1; wink('l', 900); setTimeout(() => (glitchT = 0), 450); } },
+};
 moodsEl.querySelectorAll('li').forEach((li) => {
+  const key = li.dataset.mood;
   const enter = () => {
-    const m = MOODS[li.dataset.mood];
-    activeMood = m;
+    const m = MOODS[key]; activeMood = { key, ...m };
     moodsEl.querySelectorAll('li').forEach(x => x.classList.toggle('on', x === li));
-    express(m.face, 0); say(m.say); setMood(3);
-    camZoomTgt = m.zoom || 0;
-    if (m.stretch) boing(0.35);
-    if (m.spin) spin.extra += Math.PI * 2;
-    if (!m.design) sun.style.background = '';
+    say(m.say); setMood(3); m.on?.();
   };
   const leave = () => {
-    activeMood = null; camZoomTgt = 0;
-    li.classList.remove('on');
-    Object.assign(expr.tgt, BASE);
-    sun.style.background = '';
+    activeMood = null; zoomT = 0; focusT = 0; glitchT = 0;
+    li.classList.remove('on'); sun.style.background = '';
+    uniforms.uLightCol.value.set('#ff7a3c');
   };
-  li.addEventListener('pointerenter', enter);
-  li.addEventListener('pointerleave', leave);
-  li.addEventListener('focus', enter);
-  li.addEventListener('blur', leave);
   li.tabIndex = 0;
+  li.addEventListener('pointerenter', enter); li.addEventListener('pointerleave', leave);
+  li.addEventListener('focus', enter); li.addEventListener('blur', leave);
 });
 
 /* stat counters */
 document.querySelectorAll('[data-count]').forEach((el) => {
-  const end = +el.dataset.count; const t0 = performance.now();
+  const end = +el.dataset.count, t0 = performance.now();
   const step = (t) => {
     const k = Math.min(1, (t - t0) / 1600);
     el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3)));
@@ -206,13 +284,16 @@ document.querySelectorAll('[data-count]').forEach((el) => {
   requestAnimationFrame(step);
 });
 
-/* ---------- resize ---------- */
+/* ---------- framing ---------- */
+let baseZ = 5, viewH = 2;
 function resize() {
   const { width, height } = stage.getBoundingClientRect();
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
-  // keep the bust framed on narrow screens
-  camera.userData.fit = camera.aspect < 0.75 ? 0.75 / camera.aspect : 1;
+  // fit the bust's height (desktop) or width (narrow screens), bottom-aligned
+  const needH = Math.max(PLANE_H / 0.97, (PLANE_W / 0.98) / camera.aspect);
+  baseZ = needH / (2 * TAN);
+  viewH = needH;
   camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stage);
@@ -221,94 +302,68 @@ resize();
 /* ---------- loop ---------- */
 const clock = new THREE.Clock();
 const lerp = THREE.MathUtils.lerp;
-
 function tick() {
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const t = clock.elapsedTime;
-  const now = performance.now();
-  const k = 1 - Math.pow(0.0015, dt);   // frame-rate independent smoothing
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, now = performance.now();
+  const k = 1 - Math.pow(0.002, dt);
 
-  // where to look: pointer, mood override, or idle wander
   let target = pointer;
   if (activeMood?.lookAt) target = new THREE.Vector2(...activeMood.lookAt);
   else if (now - lastMove > 3500) {
-    if (Math.random() < 0.01) idleTarget.set(Math.random() * 1.4 - 0.7, Math.random() * 0.8 - 0.3);
-    target = idleTarget;
+    if (Math.random() < 0.012) idle.set(Math.random() * 1.6 - 0.8, Math.random() * 1.0 - 0.4);
+    target = idle;
   }
-  look.lerp(target, k * 0.9);
+  look.lerp(target, k * 0.8);
+  uniforms.uMouse.value.copy(look);
+  uniforms.uLook.value.set(THREE.MathUtils.clamp(look.x * 1.2, -1, 1), THREE.MathUtils.clamp(look.y * 1.2, -1, 1));
 
-  if (!ready) { renderer.render(scene, camera); requestAnimationFrame(tick); return; }
-  const { Head: head, Body: body } = rig;
-  // head + eyes follow
-  head.rotation.y = look.x * 0.55;
-  head.rotation.x = -look.y * 0.3 + Math.sin(t * 1.3) * 0.02;
-  head.rotation.z = -look.x * 0.08 + (activeMood?.lookAt ? 0.12 : 0);
-  body.rotation.y = look.x * 0.18;
-  for (const k of ['EyeL', 'EyeR']) {
-    rig[k].rotation.y = look.x * 0.45;
-    rig[k].rotation.x = -look.y * 0.35;
-  }
+  // blinking / winking
+  if (!reduceMotion && now > nextBlink) { blinkEnd = now + 130; nextBlink = now + 2000 + Math.random() * 3500; }
+  const blinking = now < blinkEnd;
+  const winking = now < winkUntil;
+  const tl = Math.max(blink.tl, blinking || (winking && winkSide === 'l') ? 1 : 0);
+  const tr = Math.max(blink.tr, blinking || (winking && winkSide === 'r') ? 1 : 0);
+  blink.l = lerp(blink.l, tl, 1 - Math.pow(1e-9, dt));
+  blink.r = lerp(blink.r, tr, 1 - Math.pow(1e-9, dt));
+  uniforms.uBlink.value.set(blink.l, blink.r);
 
-  // blinking
-  if (now > nextBlink) { blinkUntil = now + 140; nextBlink = now + 1800 + Math.random() * 3500; }
-  const blinking = now < blinkUntil && !reduceMotion;
+  // squash & stretch + breathing
+  squash.v += (1 - squash.s) * 0.2; squash.v *= 0.82; squash.s += squash.v;
+  if (activeMood?.key === 'stretch' && Math.random() < 0.035) boing(0.07);
+  const breathe = reduceMotion ? 0 : Math.sin(t * 2.0) * 0.006;
+  bust.scale.set(1 / Math.sqrt(squash.s), squash.s + breathe, 1);
 
-  // expression lerp
-  for (const key in expr.cur) expr.cur[key] = lerp(expr.cur[key], expr.tgt[key], k);
-  const c = expr.cur;
-  rig.LidL.rotation.x = blinking ? 1.45 : c.lidL;
-  rig.LidR.rotation.x = blinking ? 1.45 : c.lidR;
-  for (const [k, side] of [['BrowL', -1], ['BrowR', 1]]) {
-    const brow = rig[k], lid = side < 0 ? rig.LidL : rig.LidR;
-    brow.position.y = brow.userData.base.y + c.browY + (lid.rotation.x > 1 ? -0.04 : 0);
-    brow.rotation.z = side * -c.browTilt * (side < 0 ? 1 : -0.6);
-  }
-  for (const m of mouthMeshes) {
-    const d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
-    inf[d.Smile] = Math.max(0, c.smile) * (1 - c.oh);
-    inf[d.Open] = c.oh;
-    inf[d.Sad] = c.sad * (1 - c.oh);
-  }
-  rig.Glasses.scale.setScalar(Math.max(0.001, c.glasses));
-
-  // squash & stretch spring
-  squash.v += (1 - squash.s) * 0.18; squash.v *= 0.82; squash.s += squash.v;
-  if (activeMood?.stretch && Math.random() < 0.03) boing(0.12);
-  const breathe = reduceMotion ? 0 : Math.sin(t * 2) * 0.012;
-  character.scale.set(1 / Math.sqrt(squash.s), squash.s + breathe, 1 / Math.sqrt(squash.s));
-  character.position.y = (squash.s - 1) * 0.6 + Math.sin(t * 1.6) * 0.04;
-
-  // drag spin with spring back to front
-  spin.v += (-spin.angle) * 0.02; spin.v *= 0.9;
-  spin.angle += spin.v;
-  if (spin.extra > 0) { const d = Math.min(spin.extra, dt * 9); spin.extra -= d; spin.angle += d; if (spin.extra <= 0) spin.angle %= Math.PI * 2; }
-  character.rotation.y = spin.angle;
+  // swivel (drag) + subtle perspective tilt toward the pointer
+  spin.v += -spin.a * 0.03; spin.v *= 0.88; spin.a += spin.v;
+  rig.rotation.y = look.x * 0.12 + spin.a;
+  rig.rotation.x = -look.y * 0.05;
+  rig.position.y = -viewH / 2 + (reduceMotion ? 0 : Math.sin(t * 1.4) * 0.008);
 
   // waves
   waves.forEach((w, i) => {
     w.scale.x = 1 + Math.sin(t * 3 + i * Math.PI) * 0.35;
-    w.position.y = -0.1 + Math.sin(t * 1.2 + i) * 0.1;
-    w.rotation.z = Math.sin(t + i) * 0.08;
+    w.position.y = 1.25 + Math.sin(t * 1.2 + i) * 0.03;
   });
 
-  // design mood: cycle the sun colour
-  if (activeMood?.design && now - designTick > 600) {
+  // moods
+  zoom = lerp(zoom, zoomT, k * 0.5);
+  focus = lerp(focus, focusT, k);
+  glitch = lerp(glitch, glitchT, k * 1.5);
+  uniforms.uFocus.value = focus;
+  uniforms.uGlitch.value = glitch;
+  uniforms.uTime.value = t;
+  if (activeMood?.key === 'design' && now - designTick > 600) {
     designTick = now; designIdx = (designIdx + 1) % sunColors.length;
     sun.style.background = sunColors[designIdx];
+    uniforms.uLightCol.value.set(sunColors[designIdx]);
   }
 
-  // camera zoom + parallax
-  camZoom = lerp(camZoom, camZoomTgt, k * 0.6);
-  const fit = camera.userData.fit || 1;
-  camera.position.x = lerp(camera.position.x, look.x * 0.4, k);
-  camera.position.y = lerp(camera.position.y, 0.1 + look.y * 0.25 + camZoom * 0.18, k);
-  camera.position.z = CAM_Z * fit - camZoom;
-  camera.lookAt(0, -0.1 + camZoom * 0.12, 0);
+  // camera: zoom toward the face
+  camera.position.set(look.x * 0.05, zoom * 0.35, baseZ - zoom * baseZ * 0.45);
+  camera.lookAt(0, zoom * 0.35, 0);
 
-  renderer.render(scene, camera);
+  if (ready) renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
 tick();
 
-// a friendly hello
-setTimeout(() => { if (ready) { express({ lidL: 1.45, smile: 1 }, 900); boing(0.2); } say('Hi, I’m Aira! Poke me 👀'); }, 1400);
+setTimeout(() => { say('Hi, I’m Aira! Poke me 👀'); wink('l', 600); boing(0.05); }, 1200);
