@@ -33,7 +33,8 @@ colours are set at the top of `mascot.js`.
 |---|---|
 | Move the mouse | head turns in 3D, eyes follow you, light follows the cursor; looks around when you stop |
 | Click | bounce + speech bubble; nose, eyes, smile, hair, AL badge, sleeve and hoodie each have their own line and blink/wink/glitch |
-| Drag | swivels, then springs back |
+| Grab his face and pull | the skin stretches like jelly (cheeks especially) and wobbles back when you let go; keep pulling and he gets angry: red face, angry brows and eyes, gritted teeth, 💢, shaking |
+| Drag the hoodie | swivels, then springs back |
 | Hover Zoom / Stretch / Think / Design / Focus / Unique | zoom to face, bouncing, looks up thinking, colour-cycling light, spotlight, glitch + wink |
 
 ## Using a new character picture

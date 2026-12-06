@@ -69,6 +69,8 @@ const uniforms = {
   uFocus: { value: 0 },
   uLightCol: { value: new THREE.Color('#ff7a3c') },
   uTime: { value: 0 },
+  uGrab: { value: [new THREE.Vector4(), new THREE.Vector4()] },   // xy grab point, zw pull (image px)
+  uAnger: { value: 0 },
   uSkinL: { value: new THREE.Vector3(172, 100, 65).divideScalar(255) },
   uSkinR: { value: new THREE.Vector3(179, 106, 69).divideScalar(255) },
 };
@@ -85,7 +87,8 @@ const material = new THREE.ShaderMaterial({
     uniform sampler2D uColor, uDepth;
     uniform vec2 uImg, uMouse, uLook, uBlink;
     uniform vec4 uEyeL, uEyeR;
-    uniform float uEyeAngle, uGlitch, uFocus, uTime;
+    uniform float uEyeAngle, uGlitch, uFocus, uTime, uAnger;
+    uniform vec4 uGrab[2];
     uniform vec3 uLightCol, uSkinL, uSkinR;
     varying vec2 vUv;
 
@@ -94,7 +97,7 @@ const material = new THREE.ShaderMaterial({
     mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 
     // eye: moves the iris toward uLook and draws an eyelid for blinks
-    void eye(vec2 px, vec4 E, float blink, vec3 skinCol, inout vec2 samplePx, inout float lid, inout float lash, inout vec3 lidCol) {
+    void eye(vec2 px, vec4 E, float blink, float side, vec3 skinCol, inout vec2 samplePx, inout float lid, inout float lash, inout vec3 lidCol) {
       vec2 c = E.xy, r = E.zw;
       vec2 p = rot(-uEyeAngle) * (px - c);
       vec2 q = p / r;
@@ -104,7 +107,7 @@ const material = new THREE.ShaderMaterial({
       if (blink > 0.01) {
         vec2 qb = q / vec2(1.22, 1.3);                       // lid is a bit bigger than the eye
         float Lb = length(qb);
-        float edge = mix(-1.35, 0.9, blink) + mix(0.35, -0.4, blink) * q.x * q.x;
+        float edge = mix(-1.35, 0.9, blink) + mix(0.35, -0.4, blink) * q.x * q.x + uAnger * 0.55 * side * q.x;
         float inside = smoothstep(1.0, 0.82, Lb);
         float l = smoothstep(edge + 0.05, edge - 0.05, q.y) * inside;
         if (l > lid) {
@@ -125,11 +128,31 @@ const material = new THREE.ShaderMaterial({
       uv = vUv + k * (d - 0.55);
 
       vec2 px = toPx(uv);
+
+      // jelly skin: each grab drags the skin around it
+      float pinch = 0.0;
+      for (int i = 0; i < 2; i++) {
+        vec2 g = uGrab[i].xy, D = uGrab[i].zw;
+        float w = exp(-dot(px - g, px - g) / (2.0 * 70.0 * 70.0));
+        px -= D * w;
+        pinch = max(pinch, w * clamp(length(D) / 110.0, 0.0, 1.0));
+      }
+
+      // angry face: brows pinch down, mouth corners drop (gritted teeth)
+      if (uAnger > 0.001) {
+        vec2 a = vec2(0.0);
+        a += vec2( 10.0, 22.0) * exp(-dot(px - vec2(495.0, 418.0), px - vec2(495.0, 418.0)) / 2400.0);
+        a += vec2(-10.0, 24.0) * exp(-dot(px - vec2(540.0, 386.0), px - vec2(540.0, 386.0)) / 2400.0);
+        a += vec2(  6.0, 24.0) * exp(-dot(px - vec2(476.0, 622.0), px - vec2(476.0, 622.0)) / 1300.0);
+        a += vec2( -8.0, 32.0) * exp(-dot(px - vec2(630.0, 582.0), px - vec2(630.0, 582.0)) / 1300.0);
+        a += vec2(  0.0, -6.0) * exp(-dot(px - vec2(552.0, 640.0), px - vec2(552.0, 640.0)) / 1500.0);
+        px -= a * uAnger;
+      }
       vec2 spx = px;
       vec3 lidCol = vec3(0.0);
       float lid = 0.0, lash = 0.0;
-      eye(px, uEyeL, uBlink.x, uSkinL, spx, lid, lash, lidCol);
-      eye(px, uEyeR, uBlink.y, uSkinR, spx, lid, lash, lidCol);
+      eye(px, uEyeL, max(uBlink.x, uAnger * 0.42), 1.0, uSkinL, spx, lid, lash, lidCol);
+      eye(px, uEyeR, max(uBlink.y, uAnger * 0.42), -1.0, uSkinR, spx, lid, lash, lidCol);
 
       // glitch: slice offsets + RGB split
       if (uGlitch > 0.001) {
@@ -147,6 +170,11 @@ const material = new THREE.ShaderMaterial({
       if (lid > 0.0) {
         col.rgb = mix(col.rgb, lidCol, lid);
       }
+      // skin goes red: where it is pinched, and all over the face when angry
+      float skin = smoothstep(0.08, 0.2, col.r - col.b) * step(col.b, col.g) * smoothstep(0.25, 0.45, col.r);
+      float face = exp(-dot(px - vec2(560.0, 530.0), px - vec2(560.0, 530.0)) / (2.0 * 190.0 * 190.0));
+      float red = clamp(pinch * 0.45 + uAnger * 0.42 * face, 0.0, 0.6) * skin;
+      col.rgb = mix(col.rgb, col.rgb * vec3(1.18, 0.7, 0.66), red);
       col.rgb = mix(col.rgb, vec3(0.07, 0.04, 0.03), lash * 0.92);
 
       // light that follows the cursor, using normals from the depth map
@@ -217,27 +245,111 @@ addEventListener('pointermove', (e) => {
   lastMove = performance.now();
 });
 
-/* drag to swivel, click to poke */
-let down = null;
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', (e) => {
-  if (!down) return;
-  const dx = e.clientX - down.x; down.x = e.clientX; down.moved += Math.abs(dx);
-  spin.v += dx * 0.0012;
-});
-canvas.addEventListener('pointerup', (e) => {
-  if (down && down.moved < 6) poke(e);
-  else if (down) { say('Whoa, easy! 😵‍💫'); setMood(3); }
-  down = null;
-});
-
 const ray = new THREE.Raycaster();
-function poke(e) {
+
+/* grab & pull the skin (face) — drag to swivel (body) — tap to poke */
+const CHEEKS = [[430, 590], [670, 555]];
+const MAX_PULL = 120;
+const grabs = [0, 1].map(() => ({ id: null, g: new THREE.Vector2(), D: new THREE.Vector2(), V: new THREE.Vector2(), T: new THREE.Vector2(), sx: 0, sy: 0, cheek: false }));
+let down = null;            // swivel / tap state for the body
+let angerRaw = 0, anger = 0, angerStage = 0, lastPull = 0, wasFurious = false;
+
+const vein = document.createElement('div');
+vein.className = 'vein'; vein.textContent = '💢'; vein.setAttribute('aria-hidden', 'true');
+stage.appendChild(vein);
+
+function hitPx(e) {
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
   const hit = ray.intersectObject(bust)[0];
-  if (!hit) return;
-  const x = hit.uv.x * IMG.w, y = (1 - hit.uv.y) * IMG.h;
+  return hit ? new THREE.Vector2(hit.uv.x * IMG.w, (1 - hit.uv.y) * IMG.h) : null;
+}
+// screen pixels -> image pixels at the bust's distance
+const screenToImg = () => IMG.h / (canvas.getBoundingClientRect().height * PLANE_H / (2 * TAN * camera.position.z));
+
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  const px = hitPx(e);
+  if (px && px.y < 760) {                                   // head / face / neck: grab the skin
+    const slot = grabs.find(s => s.id === null && s.D.length() < 3) || grabs.find(s => s.id === null);
+    if (slot) {
+      Object.assign(slot, { id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: 0 });
+      slot.g.copy(px); slot.D.set(0, 0); slot.V.set(0, 0); slot.T.set(0, 0);
+      slot.cheek = CHEEKS.some(([x, y]) => Math.hypot(px.x - x, px.y - y) < 110);
+      return;
+    }
+  }
+  down = { id: e.pointerId, x: e.clientX, moved: 0 };
+});
+canvas.addEventListener('pointermove', (e) => {
+  const slot = grabs.find(s => s.id === e.pointerId);
+  if (slot) {
+    const k = screenToImg();
+    slot.T.set((e.clientX - slot.sx) * k, (e.clientY - slot.sy) * k);
+    const len = slot.T.length();
+    if (len > 0) slot.T.multiplyScalar(MAX_PULL * Math.tanh(len / MAX_PULL) / len);   // rubbery limit
+    slot.moved = Math.max(slot.moved, Math.hypot(e.clientX - slot.sx, e.clientY - slot.sy));
+    return;
+  }
+  if (!down || down.id !== e.pointerId) return;
+  const dx = e.clientX - down.x; down.x = e.clientX; down.moved += Math.abs(dx);
+  spin.v += dx * 0.0012;
+});
+const release = (e) => {
+  const slot = grabs.find(s => s.id === e.pointerId);
+  if (slot) {
+    slot.id = null;                                        // spring back (jelly wobble) in tick()
+    if (slot.moved < 6) poke(e);
+    else if (angerStage < 2) say(slot.cheek ? 'Hehe… my cheeks are stretchy 😅' : 'Hey, that’s attached to me! 😳');
+    return;
+  }
+  if (down && down.id === e.pointerId) {
+    if (down.moved < 6) poke(e);
+    else { say('Whoa, easy! 😵‍💫'); setMood(3); }
+    down = null;
+  }
+};
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+
+function updatePulls(dt, now) {
+  let pull = 0;
+  grabs.forEach((s, i) => {
+    if (s.id !== null) {
+      s.D.lerp(s.T, 1 - Math.pow(1e-4, dt));
+      s.V.set(0, 0);
+      pull += (s.D.length() / MAX_PULL) * (s.cheek ? 1.0 : 0.55);
+    } else {                                               // springy jelly return
+      s.V.addScaledVector(s.D, -0.2).multiplyScalar(0.8);
+      s.D.add(s.V);
+      if (s.D.length() < 0.05 && s.V.length() < 0.05) s.D.set(0, 0);
+    }
+    uniforms.uGrab.value[i].set(s.g.x, s.g.y, s.D.x, s.D.y);
+  });
+  if (pull > 0.15) { angerRaw += dt * pull * 0.38; lastPull = now; }
+  else if (now - lastPull > 1200) angerRaw -= dt * 0.35;
+  angerRaw = Math.max(0, Math.min(1.3, angerRaw));
+  anger = THREE.MathUtils.lerp(anger, Math.min(1, angerRaw), 1 - Math.pow(0.01, dt));
+  uniforms.uAnger.value = anger;
+
+  const st = angerRaw > 0.85 ? 3 : angerRaw > 0.45 ? 2 : angerRaw > 0.12 ? 1 : 0;
+  if (st > angerStage) {
+    say(['', 'Hey… what are you doing? 😳', 'Ouch! Not the cheeks!! 😣', 'OYE! Leave my cheeks!!! 😡'][st]);
+    if (st === 3) { wasFurious = true; boing(0.08); }
+    setMood(-12);
+  } else if (st === 0 && angerStage > 0) {
+    say(wasFurious ? 'Hmph. 😤 …okay, I forgive you.' : 'Phew. Don’t do that again 😅');
+    wasFurious = false;
+  }
+  angerStage = st;
+  vein.style.opacity = Math.max(0, (anger - 0.45) * 2).toFixed(2);
+  vein.style.transform = `scale(${0.6 + anger * 0.6 + Math.sin(now / 90) * 0.06 * anger})`;
+}
+
+function poke(e) {
+  const px = hitPx(e);
+  if (!px) return;
+  const { x, y } = px;
   const region = REGIONS.find(g => x >= g.x[0] && x <= g.x[1] && y >= g.y[0] && y <= g.y[1]);
   pokes++; pokesEl.textContent = pokes; setMood(6); boing();
   const lines = {
@@ -334,6 +446,8 @@ function tick() {
   blink.r = lerp(blink.r, tr, 1 - Math.pow(1e-9, dt));
   uniforms.uBlink.value.set(blink.l, blink.r);
 
+  updatePulls(dt, now);
+
   // squash & stretch + breathing
   squash.v += (1 - squash.s) * 0.2; squash.v *= 0.82; squash.s += squash.v;
   if (activeMood?.key === 'stretch' && Math.random() < 0.035) boing(0.07);
@@ -344,6 +458,7 @@ function tick() {
   spin.v += -spin.a * 0.03; spin.v *= 0.88; spin.a += spin.v;
   rig.rotation.y = look.x * 0.12 + spin.a;
   rig.rotation.x = -look.y * 0.05;
+  rig.position.x = anger > 0.5 && !reduceMotion ? Math.sin(t * 55) * 0.007 * anger : 0;
   rig.position.y = -viewH / 2 + (reduceMotion ? 0 : Math.sin(t * 1.4) * 0.008);
 
   // waves
@@ -374,4 +489,4 @@ function tick() {
 }
 tick();
 
-setTimeout(() => { say('Hi, I’m Aira! Poke me 👀'); wink('l', 600); boing(0.05); }, 1200);
+setTimeout(() => { say('Hi, I’m Aira! Just don’t pull my cheeks 😅'); wink('l', 600); boing(0.05); }, 1200);
