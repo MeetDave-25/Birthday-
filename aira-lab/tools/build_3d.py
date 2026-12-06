@@ -119,4 +119,11 @@ web.add_geometry(trimesh.Trimesh(back_v, back.faces, process=False, vertex_color
                  node_name="Back", geom_name="Back")
 out_web = os.path.join(ROOT, "models", "aira-3d-web.glb")
 web.export(out_web)
+# same model as glTF JSON (for hosts that do not serve .glb)
+import base64, json, struct
+_b = open(out_web, "rb").read()
+_n = struct.unpack("<I", _b[12:16])[0]
+_js = json.loads(_b[20:20 + _n])
+_js["buffers"][0]["uri"] = "data:application/octet-stream;base64," + base64.b64encode(_b[20 + _n + 8:]).decode()
+open(out_web.replace(".glb", ".gltf.json"), "w").write(json.dumps(_js, separators=(",", ":")))
 print("wrote", out_web, os.path.getsize(out_web) // 1024, "KB")

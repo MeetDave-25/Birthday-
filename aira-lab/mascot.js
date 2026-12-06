@@ -50,8 +50,10 @@ const loadInto = async (tex, url) => {
 };
 let front = null, back = null;
 const loadModel = async () => {
-  const buf = await (await fetch('models/aira-3d-web.glb')).arrayBuffer();
-  const gltf = await new GLTFLoader().parseAsync(buf, '');
+  // .glb on a normal web host; the same model as glTF JSON where .glb isn't served
+  let res = await fetch('models/aira-3d-web.glb');
+  if (!res.ok) res = await fetch('models/aira-3d-web.gltf.json');
+  const gltf = await new GLTFLoader().parseAsync(await res.arrayBuffer(), '');
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     if (o.name.startsWith('Front')) { front = o; o.material = material; }
