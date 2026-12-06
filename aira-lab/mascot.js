@@ -41,7 +41,9 @@ const TAN = Math.tan(THREE.MathUtils.degToRad(12.5));
 const loader = new THREE.TextureLoader();
 const colorTex = new THREE.Texture(), depthTex = new THREE.Texture();
 const loadInto = async (tex, url) => {
-  const blobUrl = URL.createObjectURL(await (await fetch(url)).blob());
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(url + ' ' + res.status);
+  const blobUrl = URL.createObjectURL(await res.blob());
   const t = await loader.loadAsync(blobUrl);
   tex.image = t.image; tex.needsUpdate = true;
 };
@@ -71,6 +73,9 @@ const uniforms = {
   uTime: { value: 0 },
   uGrab: { value: [new THREE.Vector4(), new THREE.Vector4()] },   // xy grab point, zw pull (image px)
   uAnger: { value: 0 },
+  uWorry: { value: 0 },
+  uWide: { value: 0 },
+  uEyesOn: { value: 1 },
   uSkinL: { value: new THREE.Vector3(172, 100, 65).divideScalar(255) },
   uSkinR: { value: new THREE.Vector3(179, 106, 69).divideScalar(255) },
 };
@@ -87,7 +92,7 @@ const material = new THREE.ShaderMaterial({
     uniform sampler2D uColor, uDepth;
     uniform vec2 uImg, uMouse, uLook, uBlink;
     uniform vec4 uEyeL, uEyeR;
-    uniform float uEyeAngle, uGlitch, uFocus, uTime, uAnger;
+    uniform float uEyeAngle, uGlitch, uFocus, uTime, uAnger, uWorry, uWide, uEyesOn;
     uniform vec4 uGrab[2];
     uniform vec3 uLightCol, uSkinL, uSkinR;
     varying vec2 vUv;
@@ -148,11 +153,34 @@ const material = new THREE.ShaderMaterial({
         a += vec2(  0.0, -6.0) * exp(-dot(px - vec2(552.0, 640.0), px - vec2(552.0, 640.0)) / 1500.0);
         px -= a * uAnger;
       }
+      // worried: inner brows lift, mouth corners sag
+      if (uWorry > 0.001) {
+        vec2 a = vec2(0.0);
+        a += vec2(0.0, -16.0) * exp(-dot(px - vec2(495.0, 418.0), px - vec2(495.0, 418.0)) / 2400.0);
+        a += vec2(0.0, -18.0) * exp(-dot(px - vec2(545.0, 384.0), px - vec2(545.0, 384.0)) / 2400.0);
+        a += vec2(4.0, 16.0) * exp(-dot(px - vec2(476.0, 622.0), px - vec2(476.0, 622.0)) / 1300.0);
+        a += vec2(-6.0, 26.0) * exp(-dot(px - vec2(630.0, 582.0), px - vec2(630.0, 582.0)) / 1300.0);
+        px -= a * uWorry;
+      }
+      // surprised: eyes grow, brows jump up
+      if (uWide > 0.001) {
+        for (int i = 0; i < 2; i++) {
+          vec2 c = i == 0 ? uEyeL.xy : uEyeR.xy;
+          float f = exp(-dot(px - c, px - c) / (2.0 * 62.0 * 62.0));
+          px = c + (px - c) * (1.0 - 0.3 * uWide * f);
+        }
+        vec2 a = vec2(0.0);
+        a += vec2(0.0, -20.0) * exp(-dot(px - vec2(440.0, 425.0), px - vec2(440.0, 425.0)) / 3500.0);
+        a += vec2(0.0, -22.0) * exp(-dot(px - vec2(610.0, 372.0), px - vec2(610.0, 372.0)) / 3500.0);
+        px -= a * uWide;
+      }
       vec2 spx = px;
       vec3 lidCol = vec3(0.0);
       float lid = 0.0, lash = 0.0;
-      eye(px, uEyeL, max(uBlink.x, uAnger * 0.42), 1.0, uSkinL, spx, lid, lash, lidCol);
-      eye(px, uEyeR, max(uBlink.y, uAnger * 0.42), -1.0, uSkinR, spx, lid, lash, lidCol);
+      if (uEyesOn > 0.5) {
+        eye(px, uEyeL, max(uBlink.x, uAnger * 0.42), 1.0, uSkinL, spx, lid, lash, lidCol);
+        eye(px, uEyeR, max(uBlink.y, uAnger * 0.42), -1.0, uSkinR, spx, lid, lash, lidCol);
+      }
 
       // glitch: slice offsets + RGB split
       if (uGlitch > 0.001) {
@@ -224,18 +252,18 @@ let lastMove = performance.now();
 let blink = { l: 0, r: 0, tl: 0, tr: 0 }, nextBlink = performance.now() + 2500, blinkEnd = 0, winkUntil = 0, winkSide = 'l';
 let squash = { s: 1, v: 0 }, spin = { a: 0, v: 0 };
 let zoom = 0, zoomT = 0, glitch = 0, glitchT = 0, focus = 0, focusT = 0;
-let mood = 60, pokes = 0, activeMood = null, designTick = 0, designIdx = 0;
+let activeMood = null, designTick = 0, designIdx = 0;
 
 const say = (text) => {
   bubble.textContent = text;
   bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
   setTimeout(() => bubble.classList.remove('pop'), 250);
 };
-const setMood = (delta) => {
-  mood = Math.max(5, Math.min(100, mood + delta));
-  moodBar.style.width = mood + '%';
-  moodBar.style.background = mood > 80 ? '#ff5a2c' : mood > 40 ? '#9fe3c6' : '#ffb547';
-  moodPct.textContent = Math.round(mood) + '%';
+const setMood = (delta) => {                       // the meter shows Aira's patience
+  patience = Math.max(0, Math.min(100, patience + delta));
+  moodBar.style.width = patience + '%';
+  moodBar.style.background = patience > 60 ? '#9fe3c6' : patience > 20 ? '#ffb547' : '#ff3b2c';
+  moodPct.textContent = Math.round(patience) + '%';
 };
 const boing = (amt = 0.06) => { squash.v -= amt; };
 const wink = (side = 'l', ms = 700) => { winkSide = side; winkUntil = performance.now() + ms; };
@@ -252,8 +280,40 @@ const CHEEKS = [[430, 590], [670, 555]];
 const MAX_PULL = 120;
 const grabs = [0, 1].map(() => ({ id: null, g: new THREE.Vector2(), D: new THREE.Vector2(), V: new THREE.Vector2(), T: new THREE.Vector2(), sx: 0, sy: 0, cheek: false }));
 let down = null;            // swivel / tap state for the body
-let angerRaw = 0, anger = 0, angerStage = 0, lastPull = 0, wasFurious = false;
+let patience = 100, pulls = 0, lastPull = 0, stageKey = 'calm';
+const fx = { anger: 0, worry: 0, wide: 0 };          // smoothed fake-expression amounts
+const sheetName = document.getElementById('sheetName');
 
+// expression stages, worst last. Lines escalate like the reference.
+const STAGES = [
+  { key: 'calm',      label: 'Calm',      min: 80, fx: {},                       line: 'Okay… we’re cool. 😤' },
+  { key: 'wince',     label: 'Wince',     min: 60, fx: { anger: 0.25 }, winkL: true, line: 'Ai! Not the cheeks! 😣' },
+  { key: 'worried',   label: 'Worried',   min: 40, fx: { worry: 1 },              line: 'Arre… you paid for this cheek? 😟' },
+  { key: 'surprised', label: 'Surprised', min: 20, fx: { wide: 1 },               line: 'Oh! You have done this before. 😳' },
+  { key: 'furious',   label: 'Furious',   min: -1, fx: { anger: 1 },              line: 'Count to ten, Aira. Count to ten. 😡' },
+];
+// Optional real expression art: drop files in assets/expressions/ (see tools/prepare_art.py)
+// e.g. furious.webp + furious-depth.png. Missing files fall back to the shader-made faces.
+const exprArt = {};
+const baseArt = { color: colorTex, depth: depthTex };
+for (const st of STAGES.slice(1)) {
+  const c = new THREE.Texture(), d = new THREE.Texture();
+  for (const t of [c, d]) { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; }
+  Promise.all([loadInto(c, `assets/expressions/${st.key}.webp`), loadInto(d, `assets/expressions/${st.key}-depth.png`)])
+    .then(() => { exprArt[st.key] = { color: c, depth: d }; if (stageKey === st.key) applyStage(st, true); })
+    .catch(() => {});
+}
+function applyStage(st, quiet) {
+  const art = exprArt[st.key];
+  uniforms.uColor.value = (art || baseArt).color;
+  uniforms.uDepth.value = (art || baseArt).depth;
+  uniforms.uEyesOn.value = art ? 0 : 1;
+  if (sheetName) sheetName.textContent = st.label;
+  if (!quiet) { say(st.line); boing(st.key === 'furious' ? 0.09 : 0.05); }
+}
+
+
+let anger = 0;
 const vein = document.createElement('div');
 vein.className = 'vein'; vein.textContent = '💢'; vein.setAttribute('aria-hidden', 'true');
 stage.appendChild(vein);
@@ -299,8 +359,11 @@ const release = (e) => {
   const slot = grabs.find(s => s.id === e.pointerId);
   if (slot) {
     slot.id = null;                                        // spring back (jelly wobble) in tick()
-    if (slot.moved < 6) poke(e);
-    else if (angerStage < 2) say(slot.cheek ? 'Hehe… my cheeks are stretchy 😅' : 'Hey, that’s attached to me! 😳');
+    if (slot.moved < 6) { poke(e); return; }
+    pulls++; pokesEl.textContent = pulls;
+    patience -= (slot.cheek ? 12 : 7) * (0.6 + slot.D.length() / MAX_PULL);
+    lastPull = performance.now();
+    if (stageKey === 'calm' && patience >= 80) say(slot.cheek ? 'Hehe… my cheeks are stretchy 😅' : 'Hey, that’s attached to me! 😳');
     return;
   }
   if (down && down.id === e.pointerId) {
@@ -326,24 +389,28 @@ function updatePulls(dt, now) {
     }
     uniforms.uGrab.value[i].set(s.g.x, s.g.y, s.D.x, s.D.y);
   });
-  if (pull > 0.15) { angerRaw += dt * pull * 0.38; lastPull = now; }
-  else if (now - lastPull > 1200) angerRaw -= dt * 0.35;
-  angerRaw = Math.max(0, Math.min(1.3, angerRaw));
-  anger = THREE.MathUtils.lerp(anger, Math.min(1, angerRaw), 1 - Math.pow(0.01, dt));
-  uniforms.uAnger.value = anger;
+  if (pull > 0.1) { patience -= dt * 4 * pull; lastPull = now; }
+  else if (now - lastPull > 2500) patience += dt * 7;
+  patience = Math.max(0, Math.min(100, patience));
+  setMood(0);
 
-  const st = angerRaw > 0.85 ? 3 : angerRaw > 0.45 ? 2 : angerRaw > 0.12 ? 1 : 0;
-  if (st > angerStage) {
-    say(['', 'Hey… what are you doing? 😳', 'Ouch! Not the cheeks!! 😣', 'OYE! Leave my cheeks!!! 😡'][st]);
-    if (st === 3) { wasFurious = true; boing(0.08); }
-    setMood(-12);
-  } else if (st === 0 && angerStage > 0) {
-    say(wasFurious ? 'Hmph. 😤 …okay, I forgive you.' : 'Phew. Don’t do that again 😅');
-    wasFurious = false;
+  const st = STAGES.find(x => patience >= x.min);
+  if (st.key !== stageKey) {
+    const worse = STAGES.indexOf(st) > STAGES.findIndex(x => x.key === stageKey);
+    stageKey = st.key;
+    applyStage(st, !worse && st.key !== 'calm');
   }
-  angerStage = st;
-  vein.style.opacity = Math.max(0, (anger - 0.45) * 2).toFixed(2);
-  vein.style.transform = `scale(${0.6 + anger * 0.6 + Math.sin(now / 90) * 0.06 * anger})`;
+  const real = !!exprArt[st.key];
+  const k = 1 - Math.pow(0.004, dt);
+  for (const key of ['anger', 'worry', 'wide']) fx[key] = THREE.MathUtils.lerp(fx[key], real ? 0 : (st.fx[key] || 0), k);
+  uniforms.uAnger.value = fx.anger;
+  uniforms.uWorry.value = fx.worry;
+  uniforms.uWide.value = fx.wide;
+  if (st.winkL && !real) { winkSide = 'l'; winkUntil = now + 100; }
+  anger = st.key === 'furious' ? 1 : 0;
+
+  vein.style.opacity = st.key === 'furious' ? '1' : '0';
+  vein.style.transform = `scale(${1 + Math.sin(now / 90) * 0.06 * anger})`;
 }
 
 function poke(e) {
@@ -351,7 +418,7 @@ function poke(e) {
   if (!px) return;
   const { x, y } = px;
   const region = REGIONS.find(g => x >= g.x[0] && x <= g.x[1] && y >= g.y[0] && y <= g.y[1]);
-  pokes++; pokesEl.textContent = pokes; setMood(6); boing();
+  setMood(2); boing();
   const lines = {
     nose:   ["Boop! That's my nose 👃", () => { blink.tl = blink.tr = 1; setTimeout(() => (blink.tl = blink.tr = 0), 260); }],
     eyes:   ['Hey! Eyes are not buttons 👀', () => { blink.tl = blink.tr = 1; setTimeout(() => (blink.tl = blink.tr = 0), 200); }],

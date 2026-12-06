@@ -40,3 +40,15 @@ colours are set at the top of `mascot.js`.
 ## Using a new character picture
 1. Run `tools/prepare_art.py` on the new image (see the top of that file).
 2. Update `EYE_L`, `EYE_R`, `EYE_ANGLE` and the skin colours `uSkinL` / `uSkinR` in `mascot.js`.
+
+## Pull stages (like the reference)
+Every pull costs Aira patience (the Patience meter; "Pulls by you" counts them):
+Calm → Wince → Worried → Surprised → Furious, each with its own line and "Model sheet" label.
+He calms down by himself a few seconds after you stop.
+
+Each stage's face is made by bending the main picture. For real drawn faces, make the same
+picture in your AI tool with that expression, then run:
+
+    python3 aira-lab/tools/prepare_art.py aira-furious.png depth_anything_v2_vits.onnx furious
+
+(names: wince, worried, surprised, furious). The page picks the files up automatically.

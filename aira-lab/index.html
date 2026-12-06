@@ -37,6 +37,7 @@
       <div class="sun" id="sun"></div>
       <div class="orbit"></div>
       <canvas id="mascot" aria-label="Interactive 3D mascot. Pull his cheeks, click, or move your pointer."></canvas>
+      <p class="sheet">Model sheet <b id="sheetName">Calm</b></p>
       <div class="bubble" id="bubble">Hey! Poke me 👀</div>
     </div>
 
@@ -61,13 +62,13 @@
       <div class="stats">
         <div><strong data-count="128">0</strong><small>Worlds built</small></div>
         <div><strong data-count="42">0</strong><small>Brands animated</small></div>
-        <div><strong id="pokes">0</strong><small>Pokes today</small></div>
+        <div><strong id="pokes">0</strong><small>Pulls by you</small></div>
         <div><strong class="hot">∞</strong><small>Curiosity</small></div>
       </div>
       <div class="meter">
-        <span>Mood</span>
+        <span>Patience</span>
         <div class="bar"><i id="moodBar"></i></div>
-        <b id="moodPct">60%</b>
+        <b id="moodPct">100%</b>
       </div>
       <form class="mail" onsubmit="event.preventDefault(); this.querySelector('button').textContent='✓';">
         <input type="email" placeholder="you@studio.com" aria-label="Email" required />

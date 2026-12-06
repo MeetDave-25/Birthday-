@@ -12,8 +12,11 @@ Setup (once):
   curl -L -o depth_anything_v2_vits.onnx \
     https://github.com/fabio-sim/Depth-Anything-ONNX/releases/download/v2.0.0/depth_anything_v2_vits.onnx
 
-Run:
+Run (main picture):
   python3 aira-lab/tools/prepare_art.py my-character.png depth_anything_v2_vits.onnx
+Run (expression pictures, same framing as the main one):
+  python3 aira-lab/tools/prepare_art.py aira-angry.png depth_anything_v2_vits.onnx furious
+  ...names: wince, worried, surprised, furious -> assets/expressions/<name>.webp + <name>-depth.png
 
 If you change the picture, also update the eye positions (EYE_L / EYE_R) and the skin
 colours (uSkinL / uSkinR) at the top of mascot.js.
@@ -25,7 +28,8 @@ from PIL import Image, ImageFilter
 from rembg import remove, new_session
 
 src_path, model_path = sys.argv[1], sys.argv[2]
-out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+name = sys.argv[3] if len(sys.argv) > 3 else None
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", *(["expressions"] if name else []))
 os.makedirs(out, exist_ok=True)
 
 src = Image.open(src_path).convert("RGB")
@@ -53,6 +57,10 @@ for _ in range(3):
 mask = alpha.point(lambda v: 255 if v > 128 else 0).filter(ImageFilter.GaussianBlur(3))
 depth = Image.composite(depth, grown, mask).filter(ImageFilter.GaussianBlur(3))
 
-cut.save(os.path.join(out, "aira-color.webp"), quality=90, method=6)
-depth.save(os.path.join(out, "aira-depth.png"), optimize=True)
+if name:   # expressions must line up with the main picture
+    main = Image.open(os.path.join(out, "..", "aira-color.webp"))
+    if cut.size != main.size:
+        cut, depth = cut.resize(main.size, Image.LANCZOS), depth.resize(main.size, Image.BICUBIC)
+cut.save(os.path.join(out, f"{name or 'aira-color'}.webp"), quality=90, method=6)
+depth.save(os.path.join(out, f"{name}-depth.png" if name else "aira-depth.png"), optimize=True)
 print("saved to", os.path.abspath(out))
