@@ -1,10 +1,11 @@
-// Aira Lab — interactive "3D photo" mascot hero
-// The character art (assets/aira-color.webp) is turned into a living 3D bust with an
-// AI depth map (assets/aira-depth.png, made with Depth Anything V2):
-//   • depth parallax + perspective tilt follows the pointer (feels like the head turns)
-//   • eyes follow the pointer, blink and wink (done in the shader, no extra art needed)
-//   • light that moves with the cursor, squash & stretch, glitch, spotlight moods
+// Aira Lab — interactive 3D mascot hero
+// models/aira-3d-web.glb is a real 3D bust built from the character art + an AI depth map
+// (tools/build_3d.py). The page textures it with assets/aira-color.webp and adds:
+//   • head that turns on the neck toward the pointer, body that swivels when dragged
+//   • skin you can grab and pull out in 3D (cheeks!), with a jelly spring back
+//   • eyes that follow, blink and wink; expression stages from Calm to Furious
 import * as THREE from 'three';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 
 const canvas = document.getElementById('mascot');
 const stage = document.getElementById('stage');
@@ -47,7 +48,18 @@ const loadInto = async (tex, url) => {
   const t = await loader.loadAsync(blobUrl);
   tex.image = t.image; tex.needsUpdate = true;
 };
-Promise.all([loadInto(colorTex, 'assets/aira-color.webp'), loadInto(depthTex, 'assets/aira-depth.png')])
+let front = null, back = null;
+const loadModel = async () => {
+  const buf = await (await fetch('models/aira-3d-web.glb')).arrayBuffer();
+  const gltf = await new GLTFLoader().parseAsync(buf, '');
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.name.startsWith('Front')) { front = o; o.material = material; }
+    else { back = o; o.material = backMaterial; }
+  });
+  bust.add(gltf.scene);
+};
+Promise.all([loadInto(colorTex, 'assets/aira-color.webp'), loadInto(depthTex, 'assets/aira-depth.png'), loadModel()])
   .then(() => { ready = true; stage.classList.add('loaded'); })
   .catch((e) => { console.error(e); bubble.textContent = 'Couldn’t load Aira 😢'; });
 for (const t of [colorTex, depthTex]) {
@@ -56,6 +68,42 @@ for (const t of [colorTex, depthTex]) {
   t.anisotropy = 4;
 }
 let ready = false;
+
+// shared vertex shader: pulls the skin out in 3D and turns the head on the neck
+const DEFORM_VERT = /* glsl */`
+  uniform vec4 uGrab[2];
+  uniform vec2 uImg, uHead;
+  uniform float uS;
+  varying vec2 vPx;
+  varying vec3 vN;
+  varying vec3 vCol;
+  mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
+  mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
+  void main() {
+    vec3 p = position;
+    vec3 n = normal;
+    vec2 px = vec2(p.x / uS + uImg.x * 0.5, uImg.y - p.y / uS);   // image pixel under this vertex
+    vPx = px;
+    #ifdef USE_COLOR
+      vCol = color.rgb;
+    #else
+      vCol = vec3(1.0);
+    #endif
+    for (int i = 0; i < 2; i++) {
+      vec2 g = uGrab[i].xy, D = uGrab[i].zw;
+      float w = exp(-dot(px - g, px - g) / (2.0 * 70.0 * 70.0));
+      p.xy += vec2(D.x, -D.y) * uS * w;
+      p.z += length(D) * uS * w * 0.45;
+    }
+    float h = smoothstep(735.0, 640.0, px.y);                        // 1 = head, 0 = body
+    vec3 pivot = vec3(0.0, (uImg.y - 700.0) * uS, 0.0);
+    mat3 R = rotY(uHead.x * h) * rotX(uHead.y * h);
+    p = pivot + R * (p - pivot);
+    n = R * n;
+    vN = normalize(normalMatrix * n);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  }
+`;
 
 const uniforms = {
   uColor: { value: colorTex },
@@ -71,6 +119,8 @@ const uniforms = {
   uFocus: { value: 0 },
   uLightCol: { value: new THREE.Color('#ff7a3c') },
   uTime: { value: 0 },
+  uHead: { value: new THREE.Vector2() },          // head yaw, pitch (radians)
+  uS: { value: 2 / IMG.h },                       // model units per image pixel
   uGrab: { value: [new THREE.Vector4(), new THREE.Vector4()] },   // xy grab point, zw pull (image px)
   uAnger: { value: 0 },
   uWorry: { value: 0 },
@@ -82,12 +132,7 @@ const uniforms = {
 
 const material = new THREE.ShaderMaterial({
   uniforms,
-  transparent: true,
-  depthWrite: false,
-  vertexShader: /* glsl */`
-    varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-  `,
+  vertexShader: DEFORM_VERT,
   fragmentShader: /* glsl */`
     uniform sampler2D uColor, uDepth;
     uniform vec2 uImg, uMouse, uLook, uBlink;
@@ -95,7 +140,8 @@ const material = new THREE.ShaderMaterial({
     uniform float uEyeAngle, uGlitch, uFocus, uTime, uAnger, uWorry, uWide, uEyesOn;
     uniform vec4 uGrab[2];
     uniform vec3 uLightCol, uSkinL, uSkinR;
-    varying vec2 vUv;
+    varying vec2 vPx;
+    varying vec3 vN;
 
     vec2 toPx(vec2 uv) { return vec2(uv.x, 1.0 - uv.y) * uImg; }
     vec2 toUv(vec2 px) { px /= uImg; return vec2(px.x, 1.0 - px.y); }
@@ -125,21 +171,13 @@ const material = new THREE.ShaderMaterial({
     }
 
     void main() {
-      // depth parallax (two refinement steps)
-      vec2 k = uMouse * vec2(0.032, 0.022);
-      float d = texture2D(uDepth, vUv).r;
-      vec2 uv = vUv + k * (d - 0.55);
-      d = texture2D(uDepth, uv).r;
-      uv = vUv + k * (d - 0.55);
+      vec2 px = vPx;
 
-      vec2 px = toPx(uv);
-
-      // jelly skin: each grab drags the skin around it
+      // redness where the skin is being pulled (the pull itself moves the 3D surface)
       float pinch = 0.0;
       for (int i = 0; i < 2; i++) {
         vec2 g = uGrab[i].xy, D = uGrab[i].zw;
         float w = exp(-dot(px - g, px - g) / (2.0 * 70.0 * 70.0));
-        px -= D * w;
         pinch = max(pinch, w * clamp(length(D) / 110.0, 0.0, 1.0));
       }
 
@@ -205,30 +243,43 @@ const material = new THREE.ShaderMaterial({
       col.rgb = mix(col.rgb, col.rgb * vec3(1.18, 0.7, 0.66), red);
       col.rgb = mix(col.rgb, vec3(0.07, 0.04, 0.03), lash * 0.92);
 
-      // light that follows the cursor, using normals from the depth map
-      float e = 2.5 / uImg.x;
-      float dx = texture2D(uDepth, uv + vec2(e, 0.0)).r - texture2D(uDepth, uv - vec2(e, 0.0)).r;
-      float dy = texture2D(uDepth, uv + vec2(0.0, e)).r - texture2D(uDepth, uv - vec2(0.0, e)).r;
-      vec3 n = normalize(vec3(-dx * 14.0, -dy * 14.0, 1.0));
-      vec3 Ld = normalize(vec3(uMouse.x, uMouse.y, 0.7));
+      // light that follows the cursor, using the model's real normals
+      if (col.a < 0.6) discard;
+      vec3 n = normalize(vN);
+      vec3 Ld = normalize(vec3(uMouse.x, uMouse.y, 0.8));
       float diff = max(dot(n, Ld), 0.0);
-      col.rgb *= 0.9 + 0.16 * diff;
-      col.rgb += uLightCol * pow(1.0 - n.z, 1.5) * max(dot(n.xy, Ld.xy), 0.0) * 0.9;
+      col.rgb *= 0.86 + 0.2 * diff;
+      col.rgb += uLightCol * pow(1.0 - max(n.z, 0.0), 3.0) * max(dot(n.xy, Ld.xy), 0.0) * 0.25 * smoothstep(0.85, 1.0, col.a);
 
       // focus spotlight on the face
       if (uFocus > 0.001) {
         float s = smoothstep(260.0, 120.0, distance(px, vec2(540.0, 500.0)));
         col.rgb *= mix(1.0, 0.25 + 0.75 * s, uFocus);
       }
-      gl_FragColor = vec4(col.rgb, col.a);
+      gl_FragColor = vec4(col.rgb, 1.0);
+    }
+  `,
+});
+
+const backMaterial = new THREE.ShaderMaterial({
+  uniforms,
+  side: THREE.DoubleSide,                         // fills the outline gap when swivelled
+  vertexColors: true,
+  vertexShader: DEFORM_VERT,
+  fragmentShader: /* glsl */`
+    uniform vec2 uMouse;
+    varying vec3 vN;
+    varying vec3 vCol;
+    void main() {
+      vec3 n = normalize(vN);
+      float diff = max(dot(n, normalize(vec3(uMouse.x, uMouse.y, 0.8))), 0.0);
+      gl_FragColor = vec4(vCol * (0.6 + 0.5 * diff), 1.0);
     }
   `,
 });
 
 const PLANE_H = 2, PLANE_W = PLANE_H * IMG.w / IMG.h;
-const geo = new THREE.PlaneGeometry(PLANE_W, PLANE_H, 1, 1);
-geo.translate(0, PLANE_H / 2, 0);                  // pivot at the bottom (for squash & stretch)
-const bust = new THREE.Mesh(geo, material);
+const bust = new THREE.Group();                    // pivot at the bottom (for squash & stretch)
 const rig = new THREE.Group();
 rig.add(bust);
 scene.add(rig);
@@ -321,8 +372,11 @@ stage.appendChild(vein);
 function hitPx(e) {
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const hit = ray.intersectObject(bust)[0];
-  return hit ? new THREE.Vector2(hit.uv.x * IMG.w, (1 - hit.uv.y) * IMG.h) : null;
+  if (!front) return null;
+  const hit = ray.intersectObject(front)[0];
+  if (!hit) return null;
+  const p = front.worldToLocal(hit.point.clone());
+  return new THREE.Vector2(p.x / uniforms.uS.value + IMG.w / 2, IMG.h - p.y / uniforms.uS.value);
 }
 // screen pixels -> image pixels at the bust's distance
 const screenToImg = () => IMG.h / (canvas.getBoundingClientRect().height * PLANE_H / (2 * TAN * camera.position.z));
@@ -353,7 +407,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (!down || down.id !== e.pointerId) return;
   const dx = e.clientX - down.x; down.x = e.clientX; down.moved += Math.abs(dx);
-  spin.v += dx * 0.0012;
+  spin.v += dx * 0.004;
 });
 const release = (e) => {
   const slot = grabs.find(s => s.id === e.pointerId);
@@ -522,9 +576,10 @@ function tick() {
   bust.scale.set(1 / Math.sqrt(squash.s), squash.s + breathe, 1);
 
   // swivel (drag) + subtle perspective tilt toward the pointer
-  spin.v += -spin.a * 0.03; spin.v *= 0.88; spin.a += spin.v;
-  rig.rotation.y = look.x * 0.12 + spin.a;
-  rig.rotation.x = -look.y * 0.05;
+  spin.v += -spin.a * (down ? 0.0 : 0.03); spin.v *= 0.88; spin.a = THREE.MathUtils.clamp(spin.a + spin.v, -0.6, 0.6);
+  rig.rotation.y = look.x * 0.1 + spin.a;
+  rig.rotation.x = -look.y * 0.04;
+  uniforms.uHead.value.set(look.x * 0.5, -look.y * 0.22);
   rig.position.x = anger > 0.5 && !reduceMotion ? Math.sin(t * 55) * 0.007 * anger : 0;
   rig.position.y = -viewH / 2 + (reduceMotion ? 0 : Math.sin(t * 1.4) * 0.008);
 

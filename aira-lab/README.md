@@ -52,3 +52,14 @@ picture in your AI tool with that expression, then run:
     python3 aira-lab/tools/prepare_art.py aira-furious.png depth_anything_v2_vits.onnx furious
 
 (names: wince, worried, surprised, furious). The page picks the files up automatically.
+
+## Real 3D model
+`models/aira-3d.glb` (textured, open it in Blender or any glTF viewer) and the lighter
+`models/aira-3d-web.glb` the page uses are built from the art and its depth map:
+
+    python3 aira-lab/tools/build_3d.py
+
+It is a closed 3D bust (front surface + rounded back sealed at the outline). On the page
+the head turns on the neck toward the pointer, the body swivels when you drag the hoodie
+(up to about 35°), and pulled skin moves out in 3D. It is made from one front picture, so it
+looks right from the front and partway round, not from behind.
