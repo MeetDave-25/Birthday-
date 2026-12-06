@@ -37,9 +37,17 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(25, 1, 0.1, 50);
 const TAN = Math.tan(THREE.MathUtils.degToRad(12.5));
 
+// images are fetched and handed to three.js as blob: URLs (works on strict hosts too)
 const loader = new THREE.TextureLoader();
-const colorTex = loader.load('assets/aira-color.webp', () => { ready = true; stage.classList.add('loaded'); });
-const depthTex = loader.load('assets/aira-depth.png');
+const colorTex = new THREE.Texture(), depthTex = new THREE.Texture();
+const loadInto = async (tex, url) => {
+  const blobUrl = URL.createObjectURL(await (await fetch(url)).blob());
+  const t = await loader.loadAsync(blobUrl);
+  tex.image = t.image; tex.needsUpdate = true;
+};
+Promise.all([loadInto(colorTex, 'assets/aira-color.webp'), loadInto(depthTex, 'assets/aira-depth.png')])
+  .then(() => { ready = true; stage.classList.add('loaded'); })
+  .catch((e) => { console.error(e); bubble.textContent = 'Couldn’t load Aira 😢'; });
 for (const t of [colorTex, depthTex]) {
   t.colorSpace = THREE.NoColorSpace;   // shader writes the art's own sRGB values straight out
   t.minFilter = THREE.LinearMipmapLinearFilter;
