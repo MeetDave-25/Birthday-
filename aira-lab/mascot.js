@@ -32,7 +32,32 @@ const REGIONS = [                 // click targets (pixel boxes)
 ];
 
 /* ---------- renderer ---------- */
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+/* stat counters */
+document.querySelectorAll('[data-count]').forEach((el) => {
+  const end = +el.dataset.count, t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / 1600);
+    el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+});
+
+// a plain picture of Aira shows while the 3D model loads, and stays if 3D can't run here
+const poster = document.createElement('img');
+poster.className = 'poster'; poster.alt = 'Aira, the Aira Lab mascot';
+stage.insertBefore(poster, canvas);
+fetch('assets/aira-color.webp').then(r => r.blob()).then(b => { poster.src = URL.createObjectURL(b); }).catch(() => {});
+const no3d = (why) => {
+  console.warn('3D off:', why);
+  bubble.textContent = 'Hi, I’m Aira! (Your browser can’t show my 3D side 😅)';
+  canvas.style.display = 'none';
+  throw new Error('WebGL unavailable');
+};
+const probe = document.createElement('canvas');
+if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) no3d('no WebGL');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { no3d(e); }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(25, 1, 0.1, 50);
@@ -49,11 +74,30 @@ const loadInto = async (tex, url) => {
   tex.image = t.image; tex.needsUpdate = true;
 };
 let front = null, back = null;
+// glTF JSON (buffer as base64 inside) -> GLB bytes, so nothing is fetched from a data: address
+function gltfJsonToGlb(json) {
+  const uri = json.buffers[0].uri;
+  const raw = atob(uri.slice(uri.indexOf(',') + 1));
+  delete json.buffers[0].uri;
+  const pad4 = (n) => (n + 3) & ~3;
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(json));
+  const jl = pad4(jsonBytes.length), bl = pad4(raw.length);
+  const out = new ArrayBuffer(12 + 8 + jl + 8 + bl);
+  const dv = new DataView(out), u8 = new Uint8Array(out);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.byteLength, true);
+  dv.setUint32(12, jl, true); dv.setUint32(16, 0x4e4f534a, true);
+  u8.set(jsonBytes, 20); u8.fill(0x20, 20 + jsonBytes.length, 20 + jl);
+  dv.setUint32(20 + jl, bl, true); dv.setUint32(24 + jl, 0x004e4942, true);
+  for (let i = 0; i < raw.length; i++) u8[28 + jl + i] = raw.charCodeAt(i);
+  return out;
+}
 const loadModel = async () => {
   // .glb on a normal web host; the same model as glTF JSON where .glb isn't served
   let res = await fetch('models/aira-3d-web.glb');
-  if (!res.ok) res = await fetch('models/aira-3d-web.gltf.json');
-  const gltf = await new GLTFLoader().parseAsync(await res.arrayBuffer(), '');
+  let buf;
+  if (res.ok) buf = await res.arrayBuffer();
+  else buf = gltfJsonToGlb(await (await fetch('models/aira-3d-web.gltf.json')).json());
+  const gltf = await new GLTFLoader().parseAsync(buf, '');
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     if (o.name.startsWith('Front')) { front = o; o.material = material; }
@@ -62,7 +106,7 @@ const loadModel = async () => {
   bust.add(gltf.scene);
 };
 Promise.all([loadInto(colorTex, 'assets/aira-color.webp'), loadInto(depthTex, 'assets/aira-depth.png'), loadModel()])
-  .then(() => { ready = true; stage.classList.add('loaded'); })
+  .then(() => { ready = true; stage.classList.add('loaded'); poster.classList.add('gone'); })
   .catch((e) => { console.error(e); bubble.textContent = 'Couldn’t load Aira 😢'; });
 for (const t of [colorTex, depthTex]) {
   t.colorSpace = THREE.NoColorSpace;   // shader writes the art's own sRGB values straight out
@@ -514,17 +558,6 @@ moodsEl.querySelectorAll('li').forEach((li) => {
   li.tabIndex = 0;
   li.addEventListener('pointerenter', enter); li.addEventListener('pointerleave', leave);
   li.addEventListener('focus', enter); li.addEventListener('blur', leave);
-});
-
-/* stat counters */
-document.querySelectorAll('[data-count]').forEach((el) => {
-  const end = +el.dataset.count, t0 = performance.now();
-  const step = (t) => {
-    const k = Math.min(1, (t - t0) / 1600);
-    el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3)));
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
 });
 
 /* ---------- framing ---------- */

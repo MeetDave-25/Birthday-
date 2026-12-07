@@ -97,9 +97,16 @@ body {
   animation: spin 30s linear infinite;
   pointer-events: none;
 }
+.poster {
+  position: absolute; left: 1%; bottom: 0; width: 98%; height: 97%;
+  object-fit: contain; object-position: 50% 100%;
+  pointer-events: none; transition: opacity .6s;
+}
+.poster.gone { opacity: 0; }
+.poster:not([src]) { display: none; }
 #mascot { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .sheet {
-  position: absolute; z-index: 6; left: 2%; bottom: 16%; font-size: 12px; color: var(--muted);
+  position: absolute; z-index: 6; right: 4%; bottom: 14%; font-size: 12px; color: var(--muted);
   padding: 6px 10px; border-radius: 999px; background: #0009;
 }
 .sheet b { color: var(--ink); margin-left: 6px; }
@@ -199,6 +206,20 @@ body {
 @keyframes rise { from { transform: translateY(60%); opacity: 0; } }
 
 /* RESPONSIVE */
+@media (max-height: 760px) and (min-width: 901px) {
+  .note { display: none; }
+  .left, .right { bottom: 70px; }
+  .tagline { font-size: 20px; margin-bottom: 12px; }
+  .moods li { font-size: 16px; }
+  .stats { gap: 8px 16px; margin-bottom: 12px; }
+  .stats strong { font-size: 26px; }
+  .stage { height: 84vh; }
+}
+@media (max-width: 1280px) and (min-width: 901px) {
+  .left, .right { width: 230px; }
+  .note { display: none; }
+}
+
 @media (max-width: 900px) {
   .links, .note, .hint { display: none; }
   .search input { width: 100px; }
