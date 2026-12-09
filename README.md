@@ -48,3 +48,11 @@ and **your opinion about the system**. Answers go to the `feedback` table in the
 - Share: `your-site/feedback.html`
 - Read answers: `your-site/feedback-admin.html`, signed in with the same admin email and password.
   It shows the average rating and has a **download csv** button (opens in Excel / Google Sheets).
+
+### Saved on the device (no setup needed)
+
+Every answer is also kept in the browser of the device where the form was filled in. Open
+`feedback-data.html` **on that same device and browser** to see them as a table, search by seat or name,
+**download excel** (a `.xls` file with seat, name, rating, opinion, date & time) or **clear all**.
+This works even if Supabase isn't set up. Clearing the browser's site data deletes these local copies,
+so download the Excel file first.

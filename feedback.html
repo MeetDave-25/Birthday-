@@ -108,10 +108,25 @@
       if (!name) { status.textContent = "please enter your name"; $("#name").focus(); return; }
       if (!opinion) { status.textContent = "please write your opinion"; $("#opinion").focus(); return; }
       status.classList.remove("err");
-      status.textContent = "sending…";
+      status.textContent = "saving…";
       btn.disabled = true;
+      const entry = { seat, name, rating: r ? Number(r.value) : null, opinion };
+
+      // 1) always keep a copy on this device (read it on feedback-data.html)
       try {
-        const res = await fetch(`${db.url}/rest/v1/feedback`, {
+        const all = JSON.parse(localStorage.getItem("feedback") || "[]");
+        all.push({ ...entry, created_at: new Date().toISOString() });
+        localStorage.setItem("feedback", JSON.stringify(all));
+      } catch {
+        status.classList.add("err");
+        status.textContent = "couldn't save on this device — is private browsing on?";
+        btn.disabled = false;
+        return;
+      }
+
+      // 2) also send it to Supabase if that is set up; a failure here is ignored
+      if (db?.url) {
+        fetch(`${db.url}/rest/v1/feedback`, {
           method: "POST",
           headers: {
             apikey: db.anonKey,
@@ -119,20 +134,17 @@
             "Content-Type": "application/json",
             Prefer: "return=minimal",
           },
-          body: JSON.stringify({ seat, name, rating: r ? Number(r.value) : null, opinion }),
-        });
-        if (!res.ok) throw new Error();
-        form.reset();
-        $("#count").textContent = "0 / 2000";
-        status.textContent = "";
-        form.classList.add("hidden");
-        $("#done").classList.remove("hidden");
-      } catch {
-        status.classList.add("err");
-        status.textContent = "couldn't send — please try again";
-      } finally {
-        btn.disabled = false;
+          body: JSON.stringify(entry),
+          keepalive: true,
+        }).catch(() => {});
       }
+
+      form.reset();
+      $("#count").textContent = "0 / 2000";
+      status.textContent = "";
+      btn.disabled = false;
+      form.classList.add("hidden");
+      $("#done").classList.remove("hidden");
     });
 
     $("#again").addEventListener("click", () => {
