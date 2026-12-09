@@ -32,14 +32,16 @@ On Linux and Raspberry Pi, speech needs `sudo apt install espeak-ng portaudio19-
 
 ## Make it a desk device (IoT)
 
-- **Hardware:** Raspberry Pi 4/5, USB microphone, small speaker, one LED + 330 Ω resistor on GPIO17.
-- `pip install gpiozero`, then `python main.py --project ~/my-site --led-pin 17`.
-  LED off = waiting, blinking = working, on = speaking.
-- To start it at boot, add a systemd service that runs the command above.
+**New to Raspberry Pi? Follow [RASPBERRY-PI-GUIDE.md](RASPBERRY-PI-GUIDE.md)**: what to buy, setting up
+the Pi, installing everything with one script, wiring a status LED and a talk button, and starting it on power-up.
+
+- `setup_pi.sh`: installs everything and stores your API key outside the code folder.
+- `run.sh`: starts the assistant (`bash run.sh --led-pin 17 --button-pin 27` with the LED and button wired).
+- `install_autostart.sh`: starts it whenever the Pi turns on.
 
 ## Ideas for next steps
 
-- A push button (GPIO) or wake word ("hey assistant") instead of pressing Enter.
+- A wake word ("hey assistant") instead of pressing the button.
 - Offline speech-to-text with Whisper; a nicer voice with a cloud TTS.
 - Let it **edit** files and open pull requests, not just report (needs a confirm-before-change step).
 - Send the report to your phone (Telegram, email) as well as saving it.

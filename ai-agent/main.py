@@ -3,7 +3,7 @@
     python main.py                                   # voice in and out, if mic/speaker are available
     python main.py --project ..                      # also let it read a local website folder
     python main.py --text                            # type instead of talk
-    python main.py --led-pin 17                      # Raspberry Pi status LED on GPIO17
+    python main.py --led-pin 17 --button-pin 27      # Raspberry Pi: status LED on GPIO17, talk button on GPIO27
 """
 
 from __future__ import annotations
@@ -25,11 +25,12 @@ def main():
     parser.add_argument("--project", help="folder of a local website/project the agent may read")
     parser.add_argument("--text", action="store_true", help="type and read instead of mic and speaker")
     parser.add_argument("--led-pin", type=int, help="GPIO pin of a status LED (Raspberry Pi)")
+    parser.add_argument("--button-pin", type=int, help="GPIO pin of a push-to-talk button (Raspberry Pi)")
     parser.add_argument("--reports", default="reports", help="where to save the written reports")
     args = parser.parse_args()
 
     brain = Brain(project_dir=args.project)
-    ears, mouth, light = Ears(not args.text), Mouth(not args.text), StatusLight(args.led_pin)
+    ears, mouth, light = Ears(not args.text, args.button_pin), Mouth(not args.text), StatusLight(args.led_pin)
     reports = Path(args.reports)
     reports.mkdir(exist_ok=True)
 

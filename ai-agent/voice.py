@@ -27,8 +27,14 @@ class Mouth:
 class Ears:
     """Speech-to-text from a microphone, using the SpeechRecognition package. Falls back to typing."""
 
-    def __init__(self, enabled: bool = True):
-        self.sr = self.recognizer = self.mic = None
+    def __init__(self, enabled: bool = True, button_pin: int | None = None):
+        self.sr = self.recognizer = self.mic = self.button = None
+        if button_pin is not None:
+            try:
+                from gpiozero import Button
+                self.button = Button(button_pin)  # wire the button between this pin and GND
+            except Exception as exc:
+                print(f"[device] talk button off ({exc}); press Enter instead")
         if enabled:
             try:
                 import speech_recognition as sr
@@ -42,12 +48,23 @@ class Ears:
     def listen(self) -> str:
         if not self.mic:
             return input("You: ").strip()
-        input("Press Enter, then speak... ")
+        if self.button:
+            print("Press the button, then speak...")
+            self.button.wait_for_press()
+        else:
+            input("Press Enter, then speak... ")
         with self.mic as source:
-            audio = self.recognizer.listen(source, timeout=8, phrase_time_limit=30)
+            try:
+                audio = self.recognizer.listen(source, timeout=8, phrase_time_limit=30)
+            except self.sr.WaitTimeoutError:
+                return ""  # nobody spoke
+        print("Got it.")
         try:
             text = self.recognizer.recognize_google(audio)  # free web recognizer; swap for Whisper offline
         except self.sr.UnknownValueError:
+            return ""  # couldn't make out the words
+        except self.sr.RequestError as exc:
+            print(f"[voice] speech service unreachable ({exc})")
             return ""
         print(f"You: {text}")
         return text
