@@ -15,11 +15,20 @@ NAVY, GOLD, INK, MUTED = "#172B70", "#E6AD45", "#333B52", "#4A5268"
 # Header
 draw.rectangle((0, 0, W, 520), fill=NAVY)
 draw.rectangle((0, 500, W, 530), fill=GOLD)
-draw.rounded_rectangle((150, 150, 365, 365), radius=38, fill="#FFFFFF")
-draw.text((257, 257), "ECS", font=font(BOLD, 64), fill=NAVY, anchor="mm")
-draw.text((430, 150), "EXAM CALLING SYSTEM", font=font(BOLD, 48), fill="#F2C66D")
-draw.text((430, 225), "STUDENT FEEDBACK FORM", font=font(BOLD, 86), fill="#FFFFFF")
-draw.text((435, 350), "YOUR VOICE HELPS US MAKE EXAMS BETTER", font=font(REG, 34), fill="#DCE4FF")
+# College logos (Gujarat University + LJCCA) on white rounded tiles
+HERE = os.path.dirname(os.path.abspath(__file__))
+TILE, PAD = 230, 16
+for i, name in enumerate(["logo_gu.png", "logo_ljcca.png"]):
+    x, y = 150 + i*(TILE + 30), 145
+    draw.rounded_rectangle((x, y, x+TILE, y+TILE), radius=40, fill="#FFFFFF")
+    logo = Image.open(os.path.join(HERE, name)).convert("RGB")
+    k = min((TILE-2*PAD)/logo.width, (TILE-2*PAD)/logo.height)  # scale up or down to fit
+    logo = logo.resize((round(logo.width*k), round(logo.height*k)), Image.Resampling.LANCZOS)
+    img.paste(logo, (x + (TILE-logo.width)//2, y + (TILE-logo.height)//2))
+TX = 150 + 2*TILE + 30 + 70
+draw.text((TX, 150), "EXAM CALLING SYSTEM", font=font(BOLD, 48), fill="#F2C66D")
+draw.text((TX, 225), "STUDENT FEEDBACK FORM", font=font(BOLD, 86), fill="#FFFFFF")
+draw.text((TX+5, 350), "YOUR VOICE HELPS US MAKE EXAMS BETTER", font=font(REG, 34), fill="#DCE4FF")
 
 # Main heading
 draw.text((W//2, 665), "SCAN THE QR CODE", font=font(BOLD, 76), fill=NAVY, anchor="mm")
