@@ -38,3 +38,13 @@ One-time setup in the Supabase dashboard:
 4. Open `your-site/admin.html` and sign in with that email and password.
 
 Notes also show up in Supabase under **Table Editor → notes**.
+
+## Feedback form
+
+`feedback.html` is a separate feedback form: **seat number**, **name**, an optional 1–5 star **rating**
+and **your opinion about the system**. Answers go to the `feedback` table in the same Supabase project.
+
+- Setup: run `supabase/setup.sql` again in the SQL Editor (it now also creates the `feedback` table; re-running is safe).
+- Share: `your-site/feedback.html`
+- Read answers: `your-site/feedback-admin.html`, signed in with the same admin email and password.
+  It shows the average rating and has a **download csv** button (opens in Excel / Google Sheets).

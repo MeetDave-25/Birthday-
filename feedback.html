@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>feedback</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✎</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .wrap { max-width: 520px; margin: 0 auto; padding: 72px 16px 48px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+    .card { width: 100%; background: #fff; border: 1.5px solid var(--ink); box-shadow: 6px 6px 0 var(--sky); padding: 24px 22px; text-align: left; display: flex; flex-direction: column; gap: 18px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label, .field legend { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-soft); }
+    .field .req { color: var(--rose); }
+    .row { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+    @media (max-width: 420px) { .row { grid-template-columns: 1fr; } }
+    .card input[type=text], .card textarea {
+      font: inherit; font-size: 15px; padding: 11px 12px; width: 100%;
+      border: 1.5px solid var(--ink); border-radius: 2px; background: var(--paper); outline: 0;
+    }
+    .card input[type=text]:focus, .card textarea:focus { box-shadow: 3px 3px 0 var(--pink); }
+    .card textarea { min-height: 130px; resize: vertical; font-family: var(--hand); font-size: 22px; line-height: 1.3; }
+    .card input::placeholder, .card textarea::placeholder { color: #b8b0a5; }
+    fieldset.field { border: 0; }
+    .stars { display: flex; gap: 6px; flex-direction: row-reverse; justify-content: flex-end; }
+    .stars input { position: absolute; opacity: 0; pointer-events: none; }
+    .stars label { font-size: 30px; line-height: 1; cursor: pointer; color: var(--line); letter-spacing: 0; text-transform: none; transition: color .15s, transform .15s; }
+    .stars label:hover, .stars label:hover ~ label, .stars input:checked ~ label { color: var(--butter); }
+    .stars label:hover { transform: scale(1.15); }
+    .stars input:focus-visible + label { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .hint { font-size: 11px; color: var(--ink-soft); text-align: right; }
+    .actions { display: flex; justify-content: flex-end; }
+    .status { font-size: 12px; color: var(--ink-soft); min-height: 18px; }
+    .status.err { color: var(--rose); }
+    .thanks { font-family: var(--hand); font-size: 30px; }
+  </style>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <header class="top">
+    <span class="mark">✎ feedback</span>
+  </header>
+
+  <main class="wrap">
+    <p class="label">tell us</p>
+    <h1 class="h2">what do you think?</h1>
+    <p class="status" style="max-width:380px">Your honest opinion about the system helps us make it better.</p>
+
+    <form class="card" id="form" novalidate>
+      <div class="row">
+        <div class="field">
+          <label for="seat">seat no. <span class="req">*</span></label>
+          <input type="text" id="seat" maxlength="20" placeholder="e.g. A12" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="name">name <span class="req">*</span></label>
+          <input type="text" id="name" maxlength="60" placeholder="your name" autocomplete="name" required />
+        </div>
+      </div>
+
+      <fieldset class="field">
+        <legend>overall rating</legend>
+        <div class="stars" role="radiogroup">
+          <input type="radio" name="rating" id="r5" value="5" /><label for="r5" title="excellent">★</label>
+          <input type="radio" name="rating" id="r4" value="4" /><label for="r4" title="good">★</label>
+          <input type="radio" name="rating" id="r3" value="3" /><label for="r3" title="okay">★</label>
+          <input type="radio" name="rating" id="r2" value="2" /><label for="r2" title="poor">★</label>
+          <input type="radio" name="rating" id="r1" value="1" /><label for="r1" title="bad">★</label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="opinion">your opinion about the system <span class="req">*</span></label>
+        <textarea id="opinion" maxlength="2000" placeholder="what you liked, what was hard, what we should change…" required></textarea>
+        <span class="hint" id="count">0 / 2000</span>
+      </div>
+
+      <p class="status" id="status"></p>
+      <div class="actions"><button class="btn" type="submit" id="send">submit ✿</button></div>
+    </form>
+
+    <div class="card hidden" id="done" style="text-align:center;align-items:center">
+      <p class="thanks">thank you for your feedback ♥</p>
+      <button class="btn ghost" type="button" id="again">send another</button>
+    </div>
+  </main>
+
+  <script src="notes-config.js"></script>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const form = $("#form"), status = $("#status"), btn = $("#send");
+    const db = window.NOTES;
+
+    $("#opinion").addEventListener("input", (e) => { $("#count").textContent = `${e.target.value.length} / 2000`; });
+    form.addEventListener("input", () => { if (status.classList.contains("err")) { status.textContent = ""; status.classList.remove("err"); } });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const seat = $("#seat").value.trim();
+      const name = $("#name").value.trim();
+      const opinion = $("#opinion").value.trim();
+      const r = form.querySelector("input[name=rating]:checked");
+      status.classList.add("err");
+      if (!seat) { status.textContent = "please enter your seat number"; $("#seat").focus(); return; }
+      if (!name) { status.textContent = "please enter your name"; $("#name").focus(); return; }
+      if (!opinion) { status.textContent = "please write your opinion"; $("#opinion").focus(); return; }
+      status.classList.remove("err");
+      status.textContent = "sending…";
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${db.url}/rest/v1/feedback`, {
+          method: "POST",
+          headers: {
+            apikey: db.anonKey,
+            Authorization: `Bearer ${db.anonKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=minimal",
+          },
+          body: JSON.stringify({ seat, name, rating: r ? Number(r.value) : null, opinion }),
+        });
+        if (!res.ok) throw new Error();
+        form.reset();
+        $("#count").textContent = "0 / 2000";
+        status.textContent = "";
+        form.classList.add("hidden");
+        $("#done").classList.remove("hidden");
+      } catch {
+        status.classList.add("err");
+        status.textContent = "couldn't send — please try again";
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("#again").addEventListener("click", () => {
+      $("#done").classList.add("hidden");
+      form.classList.remove("hidden");
+      $("#seat").focus();
+    });
+  </script>
+</body>
+</html>

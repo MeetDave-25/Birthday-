@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>feedback inbox</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✎</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .admin { max-width: 640px; margin: 0 auto; padding: 72px 16px 48px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+    .login { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .login input { font: inherit; font-size: 13px; padding: 11px 14px; min-width: 220px; border: 1.5px solid var(--ink); border-radius: 2px; background: #fff; outline: 0; }
+    .tools { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .list { width: 100%; display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+    .item { background: #fff; border: 1.5px solid var(--ink); box-shadow: 5px 5px 0 var(--sky); padding: 16px 20px 12px; text-align: left; }
+    .head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .who { font-size: 13px; font-weight: 500; }
+    .seat { display: inline-block; font-size: 11px; letter-spacing: .1em; padding: 2px 8px; margin-right: 8px; background: var(--butter); border: 1px solid var(--ink); }
+    .stars { color: var(--butter); font-size: 18px; letter-spacing: 2px; -webkit-text-stroke: .5px var(--ink); }
+    .msg { margin-top: 10px; font-family: var(--hand); font-size: 23px; line-height: 1.3; white-space: pre-wrap; word-break: break-word; }
+    .meta { margin-top: 8px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-soft); text-align: right; }
+    .status { font-size: 12px; color: var(--ink-soft); min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <header class="top">
+    <span class="mark">✎ feedback inbox</span>
+    <a class="sound" href="feedback.html">← form</a>
+  </header>
+
+  <main class="admin">
+    <p class="label">admin</p>
+    <h1 class="h2">feedback</h1>
+    <form class="login" id="login">
+      <input type="email" id="email" placeholder="email" autocomplete="username" required />
+      <input type="password" id="key" placeholder="password" autocomplete="current-password" required />
+      <button class="btn" type="submit">open ✿</button>
+    </form>
+    <p class="status" id="status"></p>
+    <div class="tools hidden" id="tools">
+      <button class="btn ghost" type="button" id="refresh">refresh</button>
+      <button class="btn ghost" type="button" id="csv">download csv</button>
+    </div>
+    <div class="list" id="list"></div>
+  </main>
+
+  <script src="notes-config.js"></script>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const status = $("#status"), list = $("#list");
+    const db = window.NOTES;
+    let token = null, rows = [];
+
+    async function signIn(email, password) {
+      const res = await fetch(`${db.url}/auth/v1/token?grant_type=password`, {
+        method: "POST",
+        headers: { apikey: db.anonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error_description || data.msg || "wrong email or password");
+      return data.access_token;
+    }
+
+    const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || "", textContent: text || "" });
+
+    async function load() {
+      status.textContent = "loading…";
+      try {
+        const res = await fetch(`${db.url}/rest/v1/feedback?select=seat,name,rating,opinion,created_at&order=created_at.desc`, {
+          headers: { apikey: db.anonKey, Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) {
+          try { sessionStorage.removeItem("notesToken"); } catch {}
+          $("#login").classList.remove("hidden");
+          $("#tools").classList.add("hidden");
+          status.textContent = "session expired — sign in again";
+          return;
+        }
+        rows = await res.json();
+        try { sessionStorage.setItem("notesToken", token); } catch {}
+        $("#login").classList.add("hidden");
+        $("#tools").classList.remove("hidden");
+        const rated = rows.filter((r) => r.rating);
+        const avg = rated.length ? (rated.reduce((s, r) => s + r.rating, 0) / rated.length).toFixed(1) : null;
+        status.textContent = rows.length
+          ? `${rows.length} response${rows.length > 1 ? "s" : ""}${avg ? ` · average ${avg} ★` : ""}`
+          : "no feedback yet";
+        list.replaceChildren(...rows.map((r) => {
+          const item = el("article", "item");
+          const head = el("div", "head");
+          const who = el("span", "who");
+          who.append(el("span", "seat", `seat ${r.seat}`), r.name);
+          head.append(who);
+          if (r.rating) head.append(el("span", "stars", "★".repeat(r.rating) + "☆".repeat(5 - r.rating)));
+          item.append(head, el("p", "msg", r.opinion), el("p", "meta", new Date(r.created_at).toLocaleString()));
+          return item;
+        }));
+      } catch {
+        status.textContent = "couldn't reach the database — try again";
+      }
+    }
+
+    function downloadCsv() {
+      const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const lines = [["seat", "name", "rating", "opinion", "submitted"].join(",")]
+        .concat(rows.map((r) => [r.seat, r.name, r.rating, r.opinion, r.created_at].map(q).join(",")));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv" }));
+      a.download = "feedback.csv";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    $("#login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      status.textContent = "signing in…";
+      try { token = await signIn($("#email").value, $("#key").value); await load(); }
+      catch (err) { status.textContent = err.message; }
+    });
+    $("#refresh").addEventListener("click", load);
+    $("#csv").addEventListener("click", downloadCsv);
+    try { const t = sessionStorage.getItem("notesToken"); if (t) { token = t; load(); } } catch {}
+  </script>
+</body>
+</html>
