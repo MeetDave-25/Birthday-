@@ -1,3 +1,41 @@
+# Short prompt: put my existing character into my existing website
+
+Fill in only the 3 lines marked ✏️, attach the character picture, and paste into Claude Code
+(opened inside your website's project folder).
+
+```text
+Add an interactive 3D mascot hero to my existing website, using my existing character.
+
+✏️ Character: <attached picture>  (extra expression pictures attached, if any)
+✏️ Website: <this project folder | live URL>
+✏️ Put it: <replace the current hero | new section on the home page | new page /mascot>
+
+Rules:
+- Do NOT invent a new look. First study my website and list what you found: colours,
+  fonts, logo, spacing, buttons, tone of voice, menu, existing hero text. Use exactly
+  those for the new hero, and reuse my existing header/footer and components.
+- Keep my character exactly as it is (same colours, clothes, logo on clothes). Pull any
+  accent colours from the character itself where my site has none.
+- Write the hero text (headline, short line, speech-bubble lines) in my site's tone,
+  from my site's real content. No made-up stats or reviews.
+- Match my project's stack (plain HTML, React/Next.js, Vue, WordPress...) and code style.
+
+Make the character alive (same as aira-lab):
+- cut out the background, make an AI depth map, build a real 3D bust (.glb) from it,
+  render with three.js kept in the project (no CDN);
+- head follows the pointer, eyes follow and blink, body swivels a little when dragged;
+- grab and pull the cheeks: skin stretches in 3D and wobbles back; each pull lowers a
+  Patience meter and goes Calm → Wince → Worried → Surprised → Furious, with funny lines;
+- clicks on face/hair/clothes give reactions; picture fallback if 3D can't run;
+  works on phones; respects reduced motion.
+
+Check your work: screenshot desktop + phone + a cheek pull + the Furious stage in a
+headless browser, compare with my existing pages so it looks like it belongs, fix
+anything off, then commit and tell me how to run it.
+```
+
+---
+
 # Claude Code prompt: interactive 3D mascot hero
 
 Copy everything inside the box into Claude Code. Fill in the lines marked ✏️; delete any
