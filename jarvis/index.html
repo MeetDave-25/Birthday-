@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jarvis Assistant</title>
+<meta name="claude:search" content="A voice-first AI assistant in a dark, futuristic heads-up-display style, built around a glowing animated core. You speak or type a goal and it works on it like an agent: it reads website files you upload, plans what to build and with which tools, speaks a short answer aloud and saves a full report and a task list. Similar to a sci-fi AI butler or a smart-speaker console.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a sci-fi assistant console, calm and precise, not loud
+   IDEA a heads-up display around an arc-reactor core, like a suit's helmet HUD
+   PICTURE the animated core: tick rings, arcs and a glow that change with listening, working and speaking
+   COLOUR near-black #05080c, panels #0b1219, arc cyan #3fd8ff, warm signal #ff8a4c for your own words
+   TYPE Chakra Petch for display and labels + Inter for reading
+   LAYOUT laptop: core and composer left, tabbed log/reports/files/tasks right. Phone: core band, panel, composer pinned to the bottom */
+:root{color-scheme:dark;--bg:#05080c;--panel:#0b1219;--panel2:#101a23;--line:#1c2c38;--ink:#e4f3f8;--dim:#8ea8b3;--cy:#3fd8ff;--cy2:#1c8fb8;--warm:#ff8a4c;--ok:#5be3a0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(1200px 700px at 25% 30%,#0b1b26 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px;padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+.brand{font:700 22px/1 "Chakra Petch",sans-serif;letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+.brand i{width:12px;height:12px;border-radius:50%;background:var(--cy);box-shadow:0 0 12px var(--cy)}
+.chip{font:600 13px/1 "Chakra Petch",sans-serif;padding:7px 10px;border:1px solid var(--line);border-radius:99px;color:var(--dim);white-space:nowrap}
+[data-state=listening] .chip.st{color:var(--warm);border-color:var(--warm)}
+[data-state=thinking] .chip.st{color:var(--cy);border-color:var(--cy)}
+[data-state=speaking] .chip.st{color:var(--ok);border-color:var(--ok)}
+.sp{flex:1}
+.set{display:flex;gap:8px;align-items:center}
+.set select,.set button{background:var(--panel);border:1px solid var(--line);border-radius:10px;height:40px;padding:0 10px;font-size:14px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"core side" "comp side";min-height:0}
+.core{grid-area:core;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:14px;min-height:0}
+.orb{width:min(420px,80%,52vh);aspect-ratio:1;border:0;background:none;padding:0;border-radius:50%;position:relative}
+.orb svg{width:100%;height:100%;display:block;overflow:visible}
+.spin{transform-origin:200px 200px;animation:spin calc(var(--t) * var(--k,1)) linear infinite}
+.rev{animation-direction:reverse}
+[data-state=thinking]{--k:.12}
+[data-state=listening]{--k:.5}
+@keyframes spin{to{transform:rotate(360deg)}}
+.glow{transform-origin:200px 200px;transition:transform .4s}
+[data-state=listening] .glow{animation:pulse 1.1s ease-in-out infinite}
+[data-state=thinking] .glow{transform:scale(.9)}
+@keyframes pulse{50%{transform:scale(1.12)}}
+.bars{opacity:0;transition:opacity .3s}
+[data-state=speaking] .bars,[data-state=listening] .bars{opacity:1}
+.bar{transform-box:fill-box;transform-origin:center bottom;animation:eq .7s ease-in-out infinite alternate;fill:var(--cy)}
+[data-state=listening] .bar{fill:var(--warm)}
+@keyframes eq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+.cap{max-width:560px;text-align:center;color:var(--ink);font-size:17px;min-height:3.1em}
+.cap small{display:block;color:var(--dim);font-size:14px}
+.quick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:600px}
+.quick button{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:9px 14px;font-size:14px;color:var(--dim);min-height:40px}
+.quick button:hover{color:var(--ink);border-color:var(--cy2)}
+.comp{grid-area:comp;padding:12px 20px 20px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.bar-in{display:flex;gap:8px;align-items:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px;max-width:640px;margin:0 auto}
+.bar-in:focus-within{border-color:var(--cy2)}
+textarea{flex:1;background:none;border:0;resize:none;outline:none;padding:9px 6px;font-size:16px;max-height:140px;line-height:1.4}
+.btn{width:44px;height:44px;flex:none;border-radius:13px;border:1px solid var(--line);background:var(--panel2);display:grid;place-items:center}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn.go{background:var(--cy);border-color:var(--cy);color:#02141c}
+.btn.mic.on{background:var(--warm);border-color:var(--warm);color:#1d0a00}
+.hint{font-size:13px;color:var(--dim);text-align:center;margin:8px 0 0}
+.side{grid-area:side;display:flex;flex-direction:column;border-left:1px solid var(--line);background:color-mix(in srgb,var(--panel) 70%,transparent);min-height:0}
+.tabs{display:flex;gap:4px;padding:10px 12px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;font:600 15px/1 "Chakra Petch",sans-serif;color:var(--dim);white-space:nowrap;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--cy)}
+.tabs b{font-weight:600;color:var(--cy);margin-left:4px}
+.view{flex:1;overflow-y:auto;padding:16px 18px 24px;display:none}
+.view.on{display:block}
+.ex{font-size:13px;color:var(--dim);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin-bottom:14px}
+.msg{margin-bottom:16px;display:flex;flex-direction:column}
+.msg.me{align-items:flex-end}
+.msg .who{font:600 13px/1 "Chakra Petch",sans-serif;color:var(--dim);margin-bottom:6px}
+.msg.me .bub{background:color-mix(in srgb,var(--warm) 14%,var(--panel2));border:1px solid color-mix(in srgb,var(--warm) 35%,transparent)}
+.bub{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 14px;max-width:92%;white-space:pre-wrap}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.steps span{font-size:13px;color:var(--cy);border:1px solid color-mix(in srgb,var(--cy) 35%,transparent);border-radius:7px;padding:3px 8px}
+.link{background:none;border:0;color:var(--cy);padding:6px 0 0;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.err{color:var(--warm)}
+details.rep{border:1px solid var(--line);border-radius:14px;background:var(--panel2);margin-bottom:12px}
+details.rep summary{padding:12px 14px;cursor:pointer;font-weight:600;list-style:none;display:flex;gap:10px;align-items:baseline}
+details.rep summary::-webkit-details-marker{display:none}
+details.rep summary span{flex:1}
+details.rep summary time{font-size:13px;color:var(--dim);white-space:nowrap}
+.md{padding:0 16px 14px;border-top:1px solid var(--line)}
+.md h3{font:700 19px/1.2 "Chakra Petch",sans-serif;margin:16px 0 6px}
+.md h4{font:600 16px/1.3 "Chakra Petch",sans-serif;margin:14px 0 4px;color:var(--cy)}
+.md p,.md ul,.md ol{margin:8px 0}
+.md ul,.md ol{padding-left:22px}
+.md code{background:#0a141b;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:14px;overflow-wrap:anywhere}
+.md pre{background:#071017;border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto;font-size:13px}
+.md pre code{border:0;padding:0;background:none}
+.md a{color:var(--cy)}
+.scroll{overflow-x:auto}
+.md table{border-collapse:collapse;font-size:14px;margin:8px 0}
+.md th,.md td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.row-act{display:flex;gap:8px;padding:0 16px 14px}
+.sm{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;min-height:40px}
+.drop{border:1.5px dashed var(--cy2);border-radius:16px;padding:20px;text-align:center;color:var(--dim);margin-bottom:14px}
+.drop.over{background:color-mix(in srgb,var(--cy) 8%,transparent)}
+.drop label{display:inline-block;margin:10px 4px 0}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.list li .nm{flex:1;overflow-wrap:anywhere}
+.list li small{color:var(--dim);white-space:nowrap}
+.x{background:none;border:0;color:var(--dim);width:40px;height:40px;border-radius:10px;font-size:20px}
+.x:hover{color:var(--warm)}
+.task input{width:22px;height:22px;accent-color:var(--cy);flex:none}
+.task.done .nm{color:var(--dim);text-decoration:line-through}
+.task .nm small{display:block;white-space:normal}
+.empty{color:var(--dim);text-align:center;padding:30px 10px}
+.note{font-size:14px;color:var(--warm);text-align:center;max-width:560px}
+@media(max-width:900px){
+ main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"core" "side" "comp"}
+ .core{padding:10px 16px 6px;gap:6px}
+ .orb{width:min(30svh,210px)}
+ .cap{font-size:15px;min-height:0}
+ .quick{display:none}
+ .side{border-left:0;border-top:1px solid var(--line)}
+ .comp{padding:8px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+ .hint{display:none}
+}
+@media(max-width:480px){.set select{width:96px}.brand{font-size:19px}}
+@media(prefers-reduced-motion:reduce){.spin,.bar,[data-state=listening] .glow{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>Jarvis</div>
+  <span class="chip st" id="status">Starting</span>
+  <span class="sp"></span>
+  <div class="set">
+    <select id="voice" aria-label="Voice">
+      <option value="glassy">Glassy</option><option value="buttery">Buttery</option>
+      <option value="airy">Airy</option><option value="rounded">Rounded</option>
+    </select>
+    <button id="mute" aria-pressed="false" title="Speak answers aloud">Voice on</button>
+  </div>
+</header>
+<main id="app" data-state="idle">
+  <section class="core">
+    <button class="orb" id="orb" aria-label="Talk to Jarvis">
+      <svg viewBox="0 0 400 400" aria-hidden="true">
+        <defs>
+          <radialGradient id="g1"><stop offset="0" stop-color="#e9fbff"/><stop offset=".25" stop-color="#7fe6ff"/><stop offset=".6" stop-color="#1c8fb8" stop-opacity=".45"/><stop offset="1" stop-color="#05080c" stop-opacity="0"/></radialGradient>
+          <linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="#3fd8ff"/><stop offset="1" stop-color="#3fd8ff" stop-opacity="0"/></linearGradient>
+        </defs>
+        <circle cx="200" cy="200" r="196" fill="none" stroke="#1c2c38"/>
+        <g class="spin" style="--t:60s" id="ticks"></g>
+        <g class="spin rev" style="--t:26s"><circle cx="200" cy="200" r="160" fill="none" stroke="#3fd8ff" stroke-opacity=".55" stroke-width="2" stroke-dasharray="70 18 8 18"/></g>
+        <g class="spin" style="--t:14s"><circle cx="200" cy="200" r="138" fill="none" stroke="url(#g2)" stroke-width="6" stroke-dasharray="200 667" stroke-linecap="round"/></g>
+        <g class="spin rev" style="--t:40s"><circle cx="200" cy="200" r="122" fill="none" stroke="#3fd8ff" stroke-opacity=".3" stroke-width="10" stroke-dasharray="2 6"/></g>
+        <g class="bars" id="bars"></g>
+        <g class="glow"><circle cx="200" cy="200" r="92" fill="url(#g1)"/>
+          <circle cx="200" cy="200" r="46" fill="none" stroke="#e9fbff" stroke-opacity=".8" stroke-width="2"/>
+          <g class="spin" style="--t:9s"><path d="M200 168a32 32 0 0 1 32 32" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M200 232a32 32 0 0 1-32-32" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+        </g>
+      </svg>
+    </button>
+    <div class="cap" id="cap">Tap the core to talk, or type below.<small>Ask me to review your website, plan an app or pick a tech stack.</small></div>
+    <div class="quick" id="quick"></div>
+    <p class="note" id="note" hidden></p>
+  </section>
+
+  <aside class="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-v="log" aria-selected="true">Log</button>
+      <button role="tab" data-v="reports" aria-selected="false">Reports<b id="nR"></b></button>
+      <button role="tab" data-v="files" aria-selected="false">Files<b id="nF"></b></button>
+      <button role="tab" data-v="tasks" aria-selected="false">Tasks<b id="nT"></b></button>
+    </div>
+    <div class="view on" id="v-log"></div>
+    <div class="view" id="v-reports"></div>
+    <div class="view" id="v-files">
+      <div class="drop" id="drop">
+        Add your website's files (HTML, CSS, JS…) and Jarvis can read and review them.
+        <div>
+          <label class="sm" for="pick">Add files</label>
+          <label class="sm" for="pickDir" id="dirLbl">Add folder</label>
+        </div>
+        <input type="file" id="pick" multiple>
+        <input type="file" id="pickDir" webkitdirectory multiple>
+      </div>
+      <ul class="list" id="files"></ul>
+    </div>
+    <div class="view" id="v-tasks"><ul class="list" id="tasks"></ul></div>
+  </aside>
+
+  <section class="comp">
+    <form class="bar-in" id="form">
+      <button type="button" class="btn mic" id="mic" aria-label="Speak" hidden><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <textarea id="input" rows="1" placeholder="Ask Jarvis anything…" aria-label="Message"></textarea>
+      <button type="submit" class="btn go" id="send" aria-label="Send"><svg viewBox="0 0 24 24" id="sendIco"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+    <p class="hint">Enter to send · Shift+Enter for a new line · Tap the core while I speak to stop me</p>
+  </section>
+</main>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now = () => new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+const app = $('#app');
+const KEY = 'jarvis.v1';
+
+const SYSTEM = `You are Jarvis, a voice-first engineering assistant. The user speaks or types a goal and you work on it like an agent, then report back.
+Typical goals: review their website and say what needs updating; plan how to build something new and which stack and tools to use; explain a technical idea simply.
+Tools: list_project_files and read_project_file read the website files the user uploaded on this page. Investigate them before judging a site. If they ask about their site and no files are uploaded, tell them to add the files in the Files tab (you cannot open web addresses). add_tasks puts action items on their task board: use it when you give a plan with steps.
+Be concrete: name the file, the problem and the fix. For a build, give the stack (frontend, backend, database, hosting, with free options first) and why, then the steps.
+Always answer in exactly this shape:
+<spoken>2 to 4 short sentences to be read aloud: no markdown, no code, no URLs, no lists. Lead with the most important point. If you wrote a report, end by saying the details are in the report.</spoken>
+<report>The full answer in Markdown (headings, lists, code). Leave this tag empty for small talk or quick answers.</report>`;
+
+/* ---------- state ---------- */
+const example = {
+  log: [
+    {me:true, text:'Look at my portfolio site and tell me what to fix first.', at:'10:02', ex:true},
+    {me:false, ex:true, at:'10:03', steps:['Scanning files','Reading index.html','Reading style.css'],
+     text:'Three things stand out. The page has no mobile layout, the main photo is over four megabytes so it loads slowly, and the contact form does not send anywhere. The fixes and a task list are in your report.', rid:'ex1'}
+  ],
+  reports: [{id:'ex1', ex:true, q:'Look at my portfolio site and tell me what to fix first.', at:'10:03', md:
+`## Top fixes for the portfolio site
+### 1. No mobile layout
+\`index.html\` has no viewport tag, so phones show the desktop page zoomed out. Add:
+\`\`\`html
+<meta name="viewport" content="width=device-width, initial-scale=1">
+\`\`\`
+Then in \`style.css\` change \`.projects\` from 3 fixed columns to \`grid-template-columns: repeat(auto-fit, minmax(260px, 1fr))\`.
+### 2. Slow first load
+\`hero.jpg\` is 4.2 MB. Export it as WebP around 1600px wide (about 200 KB) and add \`loading="lazy"\` to the project images.
+### 3. Contact form goes nowhere
+The form has no \`action\`. A free option is Formspree or Netlify Forms: no server needed.
+| Fix | Effort | Impact |
+|---|---|---|
+| Viewport + grid | 10 min | High |
+| Compress images | 15 min | High |
+| Form service | 20 min | Medium |`}],
+  tasks: [
+    {id:'t1', ex:true, title:'Add the viewport meta tag', detail:'index.html, inside <head>', done:true},
+    {id:'t2', ex:true, title:'Compress hero.jpg to WebP', detail:'About 1600px wide, under 250 KB', done:false},
+    {id:'t3', ex:true, title:'Connect the contact form', detail:'Formspree or Netlify Forms', done:false}
+  ]
+};
+let st = {log:[], reports:[], tasks:[], history:[], voice:'glassy', speak:true};
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) st = Object.assign(st, s); } catch (e) {}
+if (!st.log.length && !st.reports.length && !st.tasks.length) Object.assign(st, structuredClone(example));
+const files = [];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const hasEx = () => st.log.some(m => m.ex);
+const clearEx = () => { for (const k of ['log','reports','tasks']) st[k] = st[k].filter(x => !x.ex); };
+
+/* ---------- orb drawing ---------- */
+$('#ticks').innerHTML = Array.from({length:72}, (_, i) =>
+  `<line x1="200" y1="${i % 6 ? 14 : 8}" x2="200" y2="24" stroke="#3fd8ff" stroke-opacity="${i % 6 ? .35 : .9}" stroke-width="2" transform="rotate(${i * 5} 200 200)"/>`).join('');
+$('#bars').innerHTML = Array.from({length:40}, (_, i) =>
+  `<g transform="rotate(${i * 9} 200 200)"><rect class="bar" x="198" y="76" width="4" height="22" rx="2" style="animation-delay:${-((i * 37) % 70) / 100}s;animation-duration:${.45 + ((i * 13) % 5) / 10}s"/></g>`).join('');
+
+/* ---------- rendering ---------- */
+const inline = s => esc(s)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+  .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+function md(src) {
+  const L = String(src).split('\n'), out = [];
+  for (let i = 0; i < L.length;) {
+    const l = L[i];
+    if (/^\s*```/.test(l)) { const b = []; i++; while (i < L.length && !/^\s*```/.test(L[i])) b.push(L[i++]); i++; out.push(`<pre><code>${esc(b.join('\n'))}</code></pre>`); continue; }
+    if (/^\s*\|/.test(l)) { const rows = []; while (i < L.length && /^\s*\|/.test(L[i])) rows.push(L[i++]);
+      const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      const body = rows.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r));
+      out.push('<div class="scroll"><table>' + body.map((r, k) => '<tr>' + cells(r).map(c => k ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join('') + '</tr>').join('') + '</table></div>'); continue; }
+    const h = l.match(/^(#{1,6})\s+(.*)/);
+    if (h) { out.push(h[1].length < 3 ? `<h3>${inline(h[2])}</h3>` : `<h4>${inline(h[2])}</h4>`); i++; continue; }
+    const listRe = [/^\s*[-*]\s+/, /^\s*\d+[.)]\s+/];
+    const li = listRe.findIndex(r => r.test(l));
+    if (li >= 0) { const it = []; while (i < L.length && listRe[li].test(L[i])) it.push(L[i++].replace(listRe[li], ''));
+      const t = li ? 'ol' : 'ul'; out.push(`<${t}>${it.map(x => `<li>${inline(x)}</li>`).join('')}</${t}>`); continue; }
+    if (!l.trim()) { i++; continue; }
+    const p = []; while (i < L.length && L[i].trim() && !/^\s*(```|\||#|[-*]\s|\d+[.)]\s)/.test(L[i])) p.push(L[i++]);
+    if (!p.length) p.push(L[i++]);
+    out.push(`<p>${inline(p.join(' '))}</p>`);
+  }
+  return out.join('');
+}
+
+function renderLog() {
+  const v = $('#v-log');
+  if (!st.log.length) { v.innerHTML = '<p class="empty">Nothing yet. Say hello.</p>'; return; }
+  v.innerHTML = (hasEx() ? '<p class="ex">Example conversation. It clears when you send your first message.</p>' : '') +
+    st.log.map((m, i) => `<div class="msg ${m.me ? 'me' : ''}"><div class="who">${m.me ? 'You' : 'Jarvis'} · ${esc(m.at)}</div>
+      <div class="bub ${m.err ? 'err' : ''}">${m.steps?.length ? `<div class="steps">${m.steps.map(s => `<span>${esc(s)}</span>`).join('')}</div>` : ''}${esc(m.text || (m.pending ? 'Working on it…' : ''))}${m.rid ? `<br><button class="link" data-rid="${esc(m.rid)}">Open report</button>` : ''}</div></div>`).join('');
+  v.scrollTop = v.scrollHeight;
+}
+function renderReports() {
+  const v = $('#v-reports');
+  $('#nR').textContent = st.reports.length || '';
+  v.innerHTML = st.reports.length ? st.reports.map((r, i) => `<details class="rep" id="r-${esc(r.id)}" ${i ? '' : 'open'}>
+      <summary><span>${esc(r.q)}${r.ex ? ' (example)' : ''}</span><time>${esc(r.at)}</time></summary>
+      <div class="md">${md(r.md)}</div>
+      <div class="row-act"><button class="sm" data-copy="${esc(r.id)}">Copy</button><button class="sm" data-delr="${esc(r.id)}">Delete</button></div></details>`).join('')
+    : '<p class="empty">Full write-ups of plans and reviews land here.</p>';
+}
+function renderTasks() {
+  const open = st.tasks.filter(t => !t.done).length;
+  $('#nT').textContent = open || '';
+  $('#tasks').innerHTML = st.tasks.length ? st.tasks.map(t => `<li class="task ${t.done ? 'done' : ''}">
+      <input type="checkbox" data-tid="${esc(t.id)}" ${t.done ? 'checked' : ''} aria-label="Done">
+      <span class="nm">${esc(t.title)}${t.ex ? ' (example)' : ''}${t.detail ? `<small>${esc(t.detail)}</small>` : ''}</span>
+      <button class="x" data-tdel="${esc(t.id)}" aria-label="Remove">×</button></li>`).join('')
+    : '<li class="empty">When Jarvis plans something, the steps appear here.</li>';
+}
+function renderFiles() {
+  $('#nF').textContent = files.length || '';
+  $('#files').innerHTML = files.length ? files.map((f, i) => `<li><span class="nm">${esc(f.path)}</span><small>${(f.size / 1024).toFixed(1)} KB</small>
+      <button class="x" data-fdel="${i}" aria-label="Remove">×</button></li>`).join('') +
+      '<li><button class="sm" id="fclear">Remove all</button></li>'
+    : '<li class="empty">No files yet. They stay only while this page is open.</li>';
+}
+const renderAll = () => { renderLog(); renderReports(); renderTasks(); renderFiles(); };
+
+function tab(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === name));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
+}
+const STATUS = {idle:'Online', listening:'Listening', thinking:'Working', speaking:'Speaking'};
+function setState(s) { app.dataset.state = s; $('#status').textContent = STATUS[s]; $('#sendIco').innerHTML = s === 'thinking' ? '<rect x="7" y="7" width="10" height="10" rx="2"/>' : '<path d="M5 12h14M13 6l6 6-6 6"/>'; }
+function caption(main, sub) { $('#cap').innerHTML = esc(main) + (sub ? `<small>${esc(sub)}</small>` : ''); }
+function note(t) { const n = $('#note'); n.hidden = !t; n.textContent = t || ''; }
+
+/* ---------- capabilities ---------- */
+let sample = null, dict = null, tts = null, busy = null, listening = false, base = '';
+const use = n => new Promise(res => {
+  const go = () => window.claude?.use ? window.claude.use(n).then(res, () => res(null)) : res(null);
+  if (window.claude?.use || document.readyState === 'complete') go(); else addEventListener('load', go, {once:true});
+});
+use('sample').then(s => { sample = s; if (!s) note('Jarvis needs to run on claude.ai to think. Open this page there, signed in.'); });
+use('tts').then(t => { tts = t; if (!t) { $('#mute').hidden = true; $('#voice').hidden = true; return; }
+  t.onState(({state}) => { if (state === 'speaking') setState('speaking'); else if (!busy && !listening) setState('idle'); }); });
+use('dictation').then(d => { dict = d; if (!d) return; $('#mic').hidden = false;
+  let finals = '';
+  const join = (...p) => p.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  d.onPartial(({text}) => { $('#input').value = join(base, finals, text); grow(); });
+  d.onFinal(({text}) => { finals = join(finals, text); $('#input').value = join(base, finals); grow(); });
+  d.onState(({state, reason}) => {
+    listening = state === 'listening';
+    $('#mic').classList.toggle('on', listening);
+    if (listening) { finals = ''; setState('listening'); caption('Listening…', 'Tap the core or the mic again when you are done.'); return; }
+    if (!busy) setState('idle');
+    if ((reason === 'stopped' || reason === 'viewer_stopped') && $('#input').value.trim()) send();
+  });
+});
+function listen() {
+  if (!dict) { $('#input').focus(); return; }
+  if (listening) { dict.stop().catch(() => {}); return; }
+  try { tts?.stop(); } catch (e) {}
+  base = $('#input').value.trim();
+  dict.start().catch(e => { if (e?.code === 'not_granted') { $('#mic').hidden = true; dict = null; note('Microphone is off for this page. You can still type, or use your keyboard\'s mic.'); } });
+}
+function speak(text) {
+  if (!tts || !st.speak || !text) return;
+  tts.speak(text.slice(0, 2000), {voice: st.voice}).catch(() => {});
+}
+
+/* ---------- agent ---------- */
+const tools = [
+  {name:'list_project_files', description:'List the website/project files the user uploaded on this page, with their sizes.',
+   inputSchema:{type:'object', properties:{}},
+   execute: () => { step('Scanning files'); return files.length ? files.map(f => ({path:f.path, bytes:f.size})) : 'No files uploaded yet.'; }},
+  {name:'read_project_file', description:'Read one uploaded file as text, by the path from list_project_files.',
+   inputSchema:{type:'object', properties:{path:{type:'string'}}, required:['path']},
+   execute: ({path}) => { const f = files.find(x => x.path === path) || files.find(x => x.path.endsWith('/' + path));
+     if (!f) throw new Error('No uploaded file named ' + path); step('Reading ' + f.path.split('/').pop());
+     return f.text.length > 30000 ? f.text.slice(0, 30000) + '\n[file cut at 30000 characters]' : f.text; }},
+  {name:'add_tasks', description:'Add action items to the user\'s task board, such as the steps of a plan.',
+   inputSchema:{type:'object', properties:{tasks:{type:'array', items:{type:'object', properties:{title:{type:'string'}, detail:{type:'string'}}, required:['title']}}}, required:['tasks']},
+   execute: ({tasks}) => { const list = (tasks || []).slice(0, 15);
+     for (const t of list) st.tasks.push({id:'t' + Date.now() + Math.random().toString(36).slice(2, 6), title:String(t.title).slice(0, 140), detail:String(t.detail || '').slice(0, 240), done:false});
+     step('Added ' + list.length + ' tasks'); renderTasks(); save(); return {added:list.length}; }}
+];
+let cur = null;
+function step(s) { if (cur) { cur.steps.push(s); caption('Working…', s); renderLog(); } }
+const pick = (t, tag) => { const m = t.match(new RegExp(`<${tag}>([\\s\\S]*?)(?:</${tag}>|$)`)); return m ? m[1].trim() : null; };
+
+async function send() {
+  const text = $('#input').value.trim();
+  if (!text || busy) return;
+  if (!sample) { note('Jarvis needs to run on claude.ai to think. Open this page there, signed in.'); return; }
+  if (hasEx()) clearEx();
+  $('#input').value = ''; grow(); note('');
+  try { tts?.stop(); } catch (e) {}
+  st.log.push({me:true, text, at:now()});
+  cur = {me:false, text:'', steps:[], at:now(), pending:true};
+  st.log.push(cur);
+  st.history.push({role:'user', content:text});
+  st.history = st.history.slice(-16); while (st.history[0]?.role !== 'user') st.history.shift();
+  tab('log'); renderLog(); setState('thinking'); caption('Working…', 'Thinking it through');
+  const ctx = `[Context: ${files.length ? files.length + ' project files uploaded' : 'no project files uploaded'}. Today is ${new Date().toDateString()}.]\n`;
+  const input = st.history.map((m, i) => ({role:m.role, content:(i === 0 ? SYSTEM + '\n\n' : '') + (i === st.history.length - 1 ? ctx : '') + m.content}));
+  busy = new AbortController();
+  const entry = cur;
+  try {
+    const r = await sample(input, {tools, signal:busy.signal, cache:false,
+      onText: ({text}) => { const s = pick(text, 'spoken'); if (s) caption(s); }});
+    const raw = r.text || '';
+    const spoken = pick(raw, 'spoken') || raw.replace(/<[^>]+>/g, '').slice(0, 600);
+    const report = pick(raw, 'report');
+    entry.text = spoken; entry.pending = false;
+    if (report) { const id = 'r' + Date.now(); st.reports.unshift({id, q:text, at:entry.at, md:report}); entry.rid = id; }
+    st.history.push({role:'assistant', content:raw});
+    caption(spoken, report ? 'Full details in Reports.' : '');
+    speak(spoken);
+  } catch (e) {
+    entry.pending = false; entry.err = true;
+    entry.text = e?.name === 'AbortError' || e?.code === 'aborted' ? 'Stopped.' :
+      e?.code === 'not_granted' ? 'I need permission to think on this page. Send again and allow it.' :
+      e?.code === 'rate_limited' ? 'I am getting too many requests. Give me a minute and try again.' :
+      'Something went wrong: ' + (e?.message || 'unknown error');
+    st.history.pop();
+    caption(entry.text);
+  } finally {
+    busy = null; cur = null;
+    if (app.dataset.state === 'thinking') setState('idle');
+    renderAll(); save();
+  }
+}
+
+/* ---------- files ---------- */
+const TEXT = /\.(html?|css|scss|js|mjs|jsx|ts|tsx|json|md|txt|py|php|rb|go|java|kt|swift|vue|svelte|xml|svg|yml|yaml|toml|sql|sh|env\.example)$/i;
+async function addFiles(list) {
+  let skipped = 0;
+  for (const f of list) {
+    const path = f.webkitRelativePath || f.name;
+    if (/(^|\/)(node_modules|\.git|dist|build|\.next|vendor)\//.test(path) || !TEXT.test(path) || f.size > 400000 || files.length >= 150) { skipped++; continue; }
+    if (files.some(x => x.path === path)) continue;
+    try { files.push({path, size:f.size, text:await f.text()}); } catch (e) { skipped++; }
+  }
+  renderFiles();
+  note(skipped ? `${skipped} files skipped (images, libraries or very large files).` : '');
+}
+$('#pick').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('#pickDir').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+if (matchMedia('(pointer:coarse)').matches) $('#dirLbl').hidden = true;
+const drop = $('#drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files]); };
+
+/* ---------- events ---------- */
+const grow = () => { const t = $('#input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; };
+$('#input').addEventListener('input', grow);
+$('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+$('#form').addEventListener('submit', e => { e.preventDefault(); if (busy) busy.abort(); else send(); });
+$('#mic').onclick = listen;
+$('#orb').onclick = () => {
+  if (app.dataset.state === 'speaking') { try { tts?.stop(); } catch (e) {} return; }
+  if (busy) return;
+  listen();
+};
+document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) tab(b.dataset.v); };
+$('#voice').value = st.voice;
+$('#voice').onchange = e => { st.voice = e.target.value; save(); speak('This is my ' + e.target.value + ' voice.'); };
+const muteLbl = () => { $('#mute').textContent = st.speak ? 'Voice on' : 'Voice off'; $('#mute').setAttribute('aria-pressed', !st.speak); };
+$('#mute').onclick = () => { st.speak = !st.speak; if (!st.speak) { try { tts?.stop(); } catch (e) {} } muteLbl(); save(); };
+muteLbl();
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-rid],[data-copy],[data-delr],[data-tdel],[data-fdel],#fclear');
+  if (!t) return;
+  if (t.dataset.rid) { tab('reports'); const d = document.getElementById('r-' + t.dataset.rid); if (d) { d.open = true; d.scrollIntoView({block:'start'}); } }
+  if (t.dataset.copy) { const r = st.reports.find(x => x.id === t.dataset.copy);
+    navigator.clipboard?.writeText(r.md).then(() => { t.textContent = 'Copied'; setTimeout(() => t.textContent = 'Copy', 1500); }, () => { t.textContent = 'Copy failed'; }); }
+  if (t.dataset.delr) { st.reports = st.reports.filter(x => x.id !== t.dataset.delr); st.log.forEach(m => { if (m.rid === t.dataset.delr) delete m.rid; }); renderAll(); save(); }
+  if (t.dataset.tdel) { st.tasks = st.tasks.filter(x => x.id !== t.dataset.tdel); renderTasks(); save(); }
+  if (t.dataset.fdel) { files.splice(+t.dataset.fdel, 1); renderFiles(); }
+  if (t.id === 'fclear') { files.length = 0; renderFiles(); }
+});
+document.addEventListener('change', e => { const id = e.target.dataset?.tid; if (!id) return;
+  const t = st.tasks.find(x => x.id === id); if (t) { t.done = e.target.checked; renderTasks(); save(); } });
+
+const QUICK = ['Review my website files', 'Plan a portfolio website for me', 'Best stack for a food delivery app?', 'What is an AI agent, simply?'];
+$('#quick').innerHTML = QUICK.map(q => `<button type="button">${esc(q)}</button>`).join('');
+$('#quick').onclick = e => { const b = e.target.closest('button'); if (!b || busy) return; $('#input').value = b.textContent; send(); };
+
+renderAll(); setState('idle');
+}
+</script>
+</body>
+</html>
