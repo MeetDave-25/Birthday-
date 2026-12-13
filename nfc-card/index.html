@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meet Dave · Digital Card</title>
+<meta name="description" content="Meet Dave — Developer, Student, Creator. Tap to connect.">
+<meta name="theme-color" content="#020617">
+<meta property="og:title" content="Meet Dave · Digital Card">
+<meta property="og:description" content="Developer | AI Explorer | Problem Solver">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#020617; --bg2:#0f172a; --card:rgba(15,23,42,.72); --line:#1e293b;
+    --text:#e2e8f0; --muted:#94a3b8; --cyan:#22d3ee; --blue:#3b82f6; --purple:#a855f7;
+    --grad:linear-gradient(135deg,#06b6d4,#2563eb);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{font-family:Poppins,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:480px;margin:0 auto;position:relative;padding-bottom:110px;
+        background:radial-gradient(circle at 20% 0%,rgba(6,182,212,.18),transparent 45%),
+                   radial-gradient(circle at 100% 30%,rgba(168,85,247,.14),transparent 40%),var(--bg)}
+
+  /* ---------- HERO ---------- */
+  .hero{position:relative;padding:56px 24px 30px;overflow:hidden}
+  .grid-bg{position:absolute;inset:0;opacity:.18;
+    background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+    background-size:28px 28px;mask-image:linear-gradient(#000,transparent 85%)}
+  .stripe{position:absolute;height:3px;width:160%;left:-30%;background:var(--grad);transform:rotate(-16deg);opacity:.9;box-shadow:0 0 18px #06b6d4}
+  .stripe.s1{top:40px}.stripe.s2{top:52px;opacity:.45}
+  .badge{position:absolute;top:18px;right:18px;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;
+         padding:6px 12px;border-radius:99px;background:rgba(15,23,42,.8);border:1px solid var(--line);color:var(--cyan);z-index:2}
+  .badge i{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
+  .avatar{position:relative;width:132px;height:132px;margin:34px auto 18px;border-radius:50%;padding:4px;background:var(--grad);
+          box-shadow:0 0 40px rgba(6,182,212,.45);animation:float 5s ease-in-out infinite}
+  .avatar div{width:100%;height:100%;border-radius:50%;background:var(--bg2);display:grid;place-items:center;
+              font-size:46px;font-weight:800;background-size:cover;background-position:center}
+  .avatar div span{background:var(--grad);-webkit-background-clip:text;color:transparent}
+  @keyframes float{50%{transform:translateY(-8px)}}
+  h1{text-align:center;font-size:32px;font-weight:800;letter-spacing:-.5px;position:relative}
+  h1 b{background:var(--grad);-webkit-background-clip:text;color:transparent}
+  .role{text-align:center;color:var(--cyan);font-weight:500;margin-top:4px;font-size:15px}
+  .tag{text-align:center;color:var(--muted);font-size:13.5px;margin-top:8px;line-height:1.55}
+  .quick{display:flex;justify-content:center;gap:14px;margin-top:24px}
+  .quick a{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--grad);
+           box-shadow:0 8px 24px rgba(37,99,235,.45);transition:transform .2s}
+  .quick a:active{transform:scale(.9)}
+  .quick svg{width:26px;height:26px;fill:#fff}
+
+  /* ---------- SECTIONS ---------- */
+  section{margin:18px 16px 0;padding:22px 20px;border-radius:22px;background:var(--card);border:1px solid var(--line);
+          backdrop-filter:blur(10px);opacity:0;transform:translateY(24px);transition:.6s ease}
+  section.in{opacity:1;transform:none}
+  h2{font-size:21px;font-weight:700;text-align:center;margin-bottom:6px}
+  h2 b{background:var(--grad);-webkit-background-clip:text;color:transparent}
+  .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:16px}
+  p.body{color:#cbd5e1;font-size:14.5px;line-height:1.7;text-align:center}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+  .stats div{text-align:center;padding:12px 4px;border-radius:14px;background:rgba(2,6,23,.6);border:1px solid var(--line)}
+  .stats b{display:block;font-size:20px;background:var(--grad);-webkit-background-clip:text;color:transparent}
+  .stats span{font-size:11px;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .chips span{font-size:12.5px;padding:6px 12px;border-radius:99px;background:rgba(2,6,23,.7);border:1px solid var(--line);color:var(--cyan)}
+
+  .row{display:flex;align-items:center;gap:14px;padding:14px;border-radius:16px;background:rgba(2,6,23,.55);
+       border:1px solid var(--line);margin-top:10px;transition:border-color .25s,transform .2s}
+  .row:active{transform:scale(.98)}
+  .row:hover{border-color:rgba(34,211,238,.5)}
+  .ico{flex:0 0 46px;height:46px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff}
+  .ico svg{width:24px;height:24px;fill:#fff}
+  .row .t{flex:1;min-width:0}
+  .row .t b{display:block;font-weight:600;font-size:15px;color:var(--cyan)}
+  .row .t span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .arr{color:var(--cyan);font-size:20px}
+
+  .projects{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .proj{border-radius:16px;padding:14px;background:rgba(2,6,23,.6);border:1px solid var(--line);position:relative;overflow:hidden}
+  .proj::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c,var(--grad))}
+  .proj .e{font-size:26px}
+  .proj b{display:block;font-size:14px;margin-top:6px}
+  .proj span{display:block;font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:3px}
+  .proj em{display:inline-block;margin-top:8px;font-style:normal;font-size:11px;color:var(--cyan)}
+
+  .hours .row{cursor:pointer}
+  .hours ul{list-style:none;margin-top:8px;display:none}
+  .hours.open ul{display:block}
+  .hours li{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);padding:7px 6px;border-bottom:1px dashed var(--line)}
+  .hours li.today{color:var(--cyan);font-weight:600}
+  .row .t span.dot,.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+
+  footer{text-align:center;color:#475569;font-size:12px;margin-top:26px}
+
+  /* ---------- FLOATING BAR ---------- */
+  .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));width:min(448px,calc(100% - 32px));
+       display:flex;gap:10px;align-items:center;z-index:20}
+  .fab button{border:0;cursor:pointer;font-family:inherit;color:#fff;background:var(--grad);box-shadow:0 10px 28px rgba(37,99,235,.5)}
+  .fab .c{width:54px;height:54px;border-radius:50%;display:grid;place-items:center}
+  .fab .c svg{width:24px;height:24px;fill:#fff}
+  .fab .add{flex:1;height:54px;border-radius:99px;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 22px;font-weight:600;font-size:15px}
+  .fab .add i{width:42px;height:42px;border-radius:50%;background:#fff;color:#2563eb;display:grid;place-items:center;font-style:normal;font-size:26px}
+
+  .modal{position:fixed;inset:0;background:rgba(2,6,23,.85);backdrop-filter:blur(6px);display:none;place-items:center;z-index:30}
+  .modal.show{display:grid}
+  .modal .box{background:var(--bg2);border:1px solid var(--line);border-radius:22px;padding:24px;text-align:center;width:min(320px,88vw)}
+  .modal img{width:100%;border-radius:14px;background:#fff;padding:10px}
+  .modal p{color:var(--muted);font-size:13px;margin:12px 0}
+  .modal button{border:0;padding:10px 26px;border-radius:99px;background:var(--grad);color:#fff;font-family:inherit;font-weight:600}
+  .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;background:#0f172a;border:1px solid var(--cyan);
+         color:var(--cyan);padding:10px 18px;border-radius:99px;font-size:13px;transition:.3s;z-index:40}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="grid-bg"></div>
+    <div class="stripe s1"></div><div class="stripe s2"></div>
+    <div class="badge"><i></i>Available for work</div>
+    <div class="avatar"><div id="avatar"><span>MD</span></div></div>
+    <h1>Meet <b>Dave</b></h1>
+    <div class="role">Developer · Student · Creator</div>
+    <p class="tag">Developer | AI Explorer | Problem Solver<br>BCA student turning ideas into working apps 🚀</p>
+    <div class="quick">
+      <a id="btnCall" aria-label="Call"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg></a>
+      <a id="btnMail" aria-label="Email"><svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"/></svg></a>
+      <a id="btnWa" aria-label="WhatsApp" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.1.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg></a>
+    </div>
+  </header>
+
+  <!-- ABOUT -->
+  <section>
+    <h2>About <b>Me</b></h2>
+    <p class="body">I'm a B.S (CA) student passionate about building things that solve real-world problems. I love turning ideas into working applications, learning continuously, and integrating AI tools into my workflow to boost creativity, development and automation.</p>
+    <div class="stats">
+      <div><b>35+</b><span>Live Projects</span></div>
+      <div><b>500+</b><span>Hours Coding</span></div>
+      <div><b>100+</b><span>Problems Solved</span></div>
+    </div>
+  </section>
+
+  <!-- SKILLS -->
+  <section>
+    <h2>Tech <b>Stack</b></h2>
+    <p class="sub">Tools I build with</p>
+    <div class="chips">
+      <span>Python</span><span>Java</span><span>C</span><span>HTML</span><span>CSS</span><span>TypeScript</span>
+      <span>React</span><span>Tailwind</span><span>Supabase</span><span>.NET</span><span>DSA</span>
+      <span>Figma</span><span>Canva</span><span>Git & GitHub</span><span>Vercel</span><span>AI Tools</span>
+    </div>
+  </section>
+
+  <!-- PROJECTS -->
+  <section>
+    <h2>Featured <b>Projects</b></h2>
+    <p class="sub">Tap any project to open it live</p>
+    <div class="projects" id="projects"></div>
+  </section>
+
+  <!-- SOCIAL -->
+  <section>
+    <h2>Let's <b>Connect</b></h2>
+    <p class="sub">Click the links to check out my profiles</p>
+    <div id="socials"></div>
+  </section>
+
+  <!-- WEBLINKS -->
+  <section>
+    <h2><b>Weblinks</b></h2>
+    <p class="sub">Explore my websites for more</p>
+    <div id="weblinks"></div>
+  </section>
+
+  <!-- HOURS -->
+  <section class="hours" id="hours">
+    <div class="row" id="hoursToggle">
+      <div class="ico" style="background:#0b1220;border:1px solid var(--line)"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.4 3.5 2-1 1.7L11 13V7h2z"/></svg></div>
+      <div class="t"><b>Available Hours</b><span id="hoursStatus">—</span></div>
+      <div class="arr">⌄</div>
+    </div>
+    <ul id="hoursList"></ul>
+  </section>
+
+  <footer>© <span id="yr"></span> Meet Dave · Tap. Connect. Build.</footer>
+</div>
+
+<!-- FLOATING BAR -->
+<div class="fab">
+  <button class="c" id="btnQr" aria-label="Show QR"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h2v2h-2zm2 2h2v2h-2zm2-2h4v2h-2v2h-2zm-4 4h2v4h-2zm4 0h2v2h2v2h-4z"/></svg></button>
+  <button class="c" id="btnShare" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M18 16a3 3 0 0 0-2.2 1l-7-4a3 3 0 0 0 0-2l7-4A3 3 0 1 0 15 5l-7 4a3 3 0 1 0 0 6l7 4a3 3 0 1 0 3-3z"/></svg></button>
+  <button class="add" id="btnAdd">Add to Contact <i>+</i></button>
+</div>
+
+<div class="modal" id="qrModal">
+  <div class="box">
+    <img id="qrImg" alt="QR code for this card">
+    <p>Scan to open my digital card</p>
+    <button id="qrClose">Close</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   ✏️  EDIT YOUR DETAILS HERE — everything on the page comes from this
+   ========================================================= */
+const ME = {
+  firstName: "Meet",
+  lastName:  "Dave",
+  title:     "Developer · Student · Creator",
+  org:       "",
+  phone:     "+910000000000",          // TODO: your phone with country code
+  whatsapp:  "910000000000",           // TODO: same number, digits only
+  email:     "davemeet2505@gmail.com",
+  website:   "https://meetdave.tech",
+  location:  "India",
+  photo:     "",                       // e.g. "me.jpg" — leave empty to show "MD"
+  waMessage: "Hi Meet! I got your contact from your digital card 👋",
+  hours: { // 24h format, null = closed
+    Monday:["10:00","20:00"], Tuesday:["10:00","20:00"], Wednesday:["10:00","20:00"],
+    Thursday:["10:00","20:00"], Friday:["10:00","20:00"], Saturday:["11:00","18:00"], Sunday:null
+  },
+};
+
+const SOCIALS = [
+  {name:"GitHub",    sub:"github.com/MeetDave-25", url:"https://github.com/MeetDave-25", bg:"#181717", icon:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7c-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>'},
+  {name:"LinkedIn",  sub:"Connect with me", url:"https://www.linkedin.com/", bg:"#0a66c2", icon:'<svg viewBox="0 0 24 24"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zm7 0h3.8v1.7h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.7 4.8 6.1V21h-4v-5.5c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9V21h-4z"/></svg>'}, // TODO: your LinkedIn URL
+  {name:"Instagram", sub:"Follow me", url:"https://www.instagram.com/", bg:"linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)", icon:'<svg viewBox="0 0 24 24" style="fill:none;stroke:#fff;stroke-width:2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#fff"/></svg>'}, // TODO: your Instagram URL
+  {name:"Email",     sub:"davemeet2505@gmail.com", url:"mailto:davemeet2505@gmail.com", bg:"#d14836", icon:'<svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"/></svg>'},
+];
+
+const WEBLINKS = [
+  {name:"Portfolio", sub:"meetdave.tech", url:"https://meetdave.tech", bg:"linear-gradient(135deg,#06b6d4,#2563eb)", letter:"MD"},
+  {name:"All my projects", sub:"github.com/MeetDave-25?tab=repositories", url:"https://github.com/MeetDave-25?tab=repositories", bg:"#7c3aed", letter:"&lt;/&gt;"},
+];
+
+const PROJECTS = [
+  {e:"🤖", name:"AiRA Labs",       d:"AI-powered assistant experience",     url:"https://aira-labs.vercel.app",            c:"linear-gradient(90deg,#06b6d4,#3b82f6)"},
+  {e:"🏰", name:"Qila",            d:"Sovereign AI platform concept",        url:"https://qila-sovereign-ai.vercel.app",    c:"linear-gradient(90deg,#a855f7,#6366f1)"},
+  {e:"💰", name:"CalcNest 3D",     d:"3D personal finance calculators",      url:"https://calc-nest-one.vercel.app",        c:"linear-gradient(90deg,#22c55e,#06b6d4)"},
+  {e:"🧠", name:"Mind Mirror",     d:"Reflect & track your mental state",    url:"https://mind-mirror-blond.vercel.app",    c:"linear-gradient(90deg,#ec4899,#a855f7)"},
+  {e:"🎮", name:"Arcade Royal",    d:"Browser arcade game collection",       url:"https://arcade-royal.vercel.app",         c:"linear-gradient(90deg,#f59e0b,#ef4444)"},
+  {e:"✅", name:"AttendEase",      d:"Smart class attendance companion",     url:"https://attendease-three-self.vercel.app",c:"linear-gradient(90deg,#3b82f6,#22d3ee)"},
+  {e:"🎨", name:"Sparsh Studio",   d:"Divine art studio showcase site",      url:"https://sparsh-divine-art-studio-nine.vercel.app", c:"linear-gradient(90deg,#f97316,#eab308)"},
+  {e:"💸", name:"Budget Buddy",    d:"Simple student budget tracker",        url:"https://budget-buddy-psi-nine.vercel.app",c:"linear-gradient(90deg,#14b8a6,#22c55e)"},
+];
+/* ========================================================= */
+
+const $ = id => document.getElementById(id);
+$("yr").textContent = new Date().getFullYear();
+if (ME.photo) { $("avatar").style.backgroundImage = `url(${ME.photo})`; $("avatar").innerHTML = ""; }
+
+$("btnCall").href = "tel:" + ME.phone;
+$("btnMail").href = "mailto:" + ME.email;
+$("btnWa").href   = "https://wa.me/" + ME.whatsapp + "?text=" + encodeURIComponent(ME.waMessage);
+
+const row = (x, iconHtml) => `
+  <a class="row" href="${x.url}" target="_blank" rel="noopener">
+    <div class="ico" style="background:${x.bg}">${iconHtml}</div>
+    <div class="t"><b>${x.name}</b><span>${x.sub}</span></div>
+    <div class="arr">›</div>
+  </a>`;
+$("socials").innerHTML  = SOCIALS.map(s => row(s, s.icon)).join("");
+$("weblinks").innerHTML = WEBLINKS.map(w => row(w, `<span style="font-size:${w.letter.length>2?13:16}px">${w.letter}</span>`)).join("");
+$("projects").innerHTML = PROJECTS.map(p => `
+  <a class="proj" href="${p.url}" target="_blank" rel="noopener" style="--c:${p.c}">
+    <div class="e">${p.e}</div><b>${p.name}</b><span>${p.d}</span><em>Open live ↗</em>
+  </a>`).join("");
+
+/* ---- Hours ---- */
+(function(){
+  const days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  const now = new Date(), today = days[now.getDay()];
+  const fmt = t => { let [h,m]=t.split(":").map(Number); const ap=h>=12?"PM":"AM"; h=h%12||12; return `${h}:${String(m).padStart(2,"0")} ${ap}`; };
+  $("hoursList").innerHTML = days.slice(1).concat("Sunday").map(d => {
+    const h = ME.hours[d];
+    return `<li class="${d===today?"today":""}"><span>${d}</span><span>${h?fmt(h[0])+" – "+fmt(h[1]):"Closed"}</span></li>`;
+  }).join("");
+  const h = ME.hours[today], mins = now.getHours()*60+now.getMinutes();
+  const toM = t => { const [a,b]=t.split(":").map(Number); return a*60+b; };
+  const open = h && mins >= toM(h[0]) && mins < toM(h[1]);
+  $("hoursStatus").innerHTML = `<span class="dot" style="background:${open?"#22c55e":"#ef4444"}"></span>${open?"Available now · till "+fmt(h[1]):"Not available right now"}`;
+  $("hoursToggle").onclick = () => $("hours").classList.toggle("open");
+})();
+
+/* ---- Add to contact (vCard) ---- */
+$("btnAdd").onclick = () => {
+  const vcf = [
+    "BEGIN:VCARD","VERSION:3.0",
+    `N:${ME.lastName};${ME.firstName};;;`,
+    `FN:${ME.firstName} ${ME.lastName}`,
+    `TITLE:${ME.title}`,
+    ME.org ? `ORG:${ME.org}` : "",
+    `TEL;TYPE=CELL:${ME.phone}`,
+    `EMAIL;TYPE=INTERNET:${ME.email}`,
+    `URL:${ME.website}`,
+    `ADR;TYPE=HOME:;;;;;;${ME.location}`,
+    ...SOCIALS.filter(s=>s.url.startsWith("http")).map(s=>`X-SOCIALPROFILE;TYPE=${s.name.toLowerCase()}:${s.url}`),
+    `NOTE:Digital card: ${location.href}`,
+    "END:VCARD"
+  ].filter(Boolean).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([vcf], {type:"text/vcard"}));
+  a.download = "Meet-Dave.vcf";
+  a.click();
+  toast("Contact file downloaded — open it to save");
+};
+
+/* ---- Share ---- */
+$("btnShare").onclick = async () => {
+  const data = {title:"Meet Dave · Digital Card", text:"Check out my digital card", url:location.href};
+  if (navigator.share) { try { await navigator.share(data); } catch(e){} }
+  else { await navigator.clipboard.writeText(location.href); toast("Link copied!"); }
+};
+
+/* ---- QR ---- */
+$("btnQr").onclick = () => {
+  $("qrImg").src = "https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=10&data=" + encodeURIComponent(location.href);
+  $("qrModal").classList.add("show");
+};
+$("qrClose").onclick = () => $("qrModal").classList.remove("show");
+$("qrModal").onclick = e => { if (e.target.id === "qrModal") $("qrModal").classList.remove("show"); };
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2200); }
+
+/* ---- Scroll reveal ---- */
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add("in")), {threshold:.12});
+document.querySelectorAll("section").forEach(s => io.observe(s));
+</script>
+</body>
+</html>
