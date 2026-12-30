@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Art Adda admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Modak&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+section.band{padding-block:40px}
+#login{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin-top:18px}#login label{flex:1 1 200px}
+.login{background:var(--sun)}.login input{border-color:var(--ink)}#msg{font-weight:700;margin-top:12px;min-height:1.5em}
+[hidden]{display:none!important}
+#totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:28px 0 48px}
+#totals li{background:var(--ink);color:#fff;border-radius:16px;padding:18px 20px;font-weight:700}#totals b{display:block;font:400 52px/1 Modak,"Baloo 2",sans-serif;color:var(--sun)}
+#tables{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:22px}
+#tables li,#list li{background:#fff3cf;border-radius:16px;padding:16px 18px;overflow-wrap:anywhere}#tables li.gap{background:var(--rani);color:#fff}#tables li.full{background:var(--sun)}
+#tables b{display:block;margin-top:8px}#extra{margin-top:28px}.gapTop{margin-top:56px}
+.find{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-top:20px}.find input,.find select{border-color:var(--ink)}#shown{font-weight:700;margin:16px 0}
+#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}#list p{margin-top:8px}#list a{display:inline-block;padding:9px 0;margin-right:18px;font-weight:700}#list small{font-size:14px;display:block;margin-top:6px}
+.tag{display:inline-block;background:var(--ink);color:#fff;border-radius:8px;padding:2px 10px;font-weight:700;font-size:15px}.tag.teach{background:var(--rani)}
+@media(max-width:960px){#tables,#totals,#list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#list,.find{grid-template-columns:minmax(0,1fr)}#tables,#totals{gap:12px}#tables li{padding:12px}}
+</style>
+</head>
+<body>
+<header class="band"><p class="logo">अड्डा</p><nav><a class="btn" href="index.html">Open the website</a></nav></header>
+<main>
+<section class="band login" id="gate">
+  <h2>Admin</h2>
+  <form id="login">
+    <label for="mail">Email<input id="mail" type="email" autocomplete="username" required></label>
+    <label for="pw">Password<input id="pw" type="password" autocomplete="current-password" required></label>
+    <button class="btn big">Sign in</button>
+  </form>
+  <p id="msg" role="status">Sign in to see who is teaching, who is learning and which tables still need a teacher.</p>
+</section>
+<section class="band" id="people" hidden>
+  <div class="row bar"><button type="button" id="refresh">Refresh</button><button type="button" id="csv">Download as CSV</button><a class="btn" id="table" target="_blank" rel="noopener">Open the database table</a><button type="button" id="out">Sign out</button><span id="fresh" role="status"></span></div>
+  <ul id="totals"></ul>
+  <h2>Skills</h2>
+  <p class="lead">Pink means students want it but nobody is teaching it. Yellow means more learners than two rounds can seat.</p>
+  <ul id="tables"></ul>
+  <div id="extra" hidden><h3>Other skills students wrote in</h3><ul id="others"></ul></div>
+  <h2 class="gapTop">Everyone registered</h2>
+  <div class="find">
+    <label for="q">Search<input id="q" type="search" placeholder="Name, class, phone or skill"></label>
+    <label for="who">Role<select id="who"><option value="">Everyone</option><option value="teach">Teachers</option><option value="learn">Learners</option></select></label>
+    <label for="skill">Skill<select id="skill"><option value="">Any skill</option></select></label>
+  </div>
+  <p id="shown" role="status"></p>
+  <ul id="list"></ul>
+</section>
+</main>
+<script src="event.js"></script>
+<script>
+{
+const $ = (s) => document.querySelector(s), EV = window.EVENT, db = EV.save;
+const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? "", className: cls || "" });
+let regs = null;
+const ref = /^https:\/\/([a-z0-9]+)\.supabase\.co/.exec(db.url)?.[1];
+if (ref) $("#table").href = `https://supabase.com/dashboard/project/${ref}/editor`; else $("#table").remove();
+const names = (ids, other) => [...(ids || []).map((i) => EV.skills.find((s) => s.id === i)?.name || i), other].filter(Boolean).join(", ");
+const COLS = [["Name", (r) => r.name], ["Class", (r) => r.class_name], ["Phone", (r) => r.phone], ["Role", (r) => ({ teach: "Teacher", learn: "Learner", both: "Both" })[r.role]],
+  ["Teaches", (r) => names(r.teach, r.teach_other)], ["Table plan", (r) => r.plan], ["Learners at a time", (r) => r.seats], ["Needs", (r) => r.needs], ["Wants to learn", (r) => names(r.learn, r.learn_other)], ["Notes", (r) => r.notes]];
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const teaches = (r) => r.role !== "learn", learns = (r) => r.role !== "teach";
+const stamp = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+$("#skill").append(...EV.skills.map((s) => Object.assign(el("option", s.name), { value: s.id })));
+
+function show() {
+  $("#gate").hidden = true; $("#people").hidden = false;
+  $("#fresh").textContent = `Updated ${new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`;
+  const cards = EV.skills.map((s) => {
+    const t = regs.filter((r) => r.teach?.includes(s.id)), l = regs.filter((r) => r.learn?.includes(s.id)).length;
+    const seats = t.reduce((n, r) => n + (r.seats || 0), 0) * 2; // two rounds
+    const [cls, msg] = l && !t.length ? ["gap", "Needs a teacher"] : l > seats ? ["full", `${l - seats} more than two rounds can seat`] : t.length && !l ? ["", "Waiting for learners"] : t.length ? ["", "Ready"] : ["", "Nobody yet"];
+    const li = el("li", "", cls); li.append(el("h3", s.name), el("p", `${count(l, "learner", "learners")}. ${t.length ? `Taught by ${t.map((r) => r.name).join(", ")}` : "No teacher"}`), el("b", msg)); return li;
+  });
+  $("#tables").replaceChildren(...cards);
+  $("#totals").replaceChildren(...[[regs.length, "registered"], [regs.filter(teaches).length, "teaching"], [regs.filter(learns).length, "learning"], [cards.filter((c) => c.className === "gap").length, "skills need a teacher"]].map(([n, t]) => { const li = el("li"); li.append(el("b", n), t); return li; }));
+  const other = regs.flatMap((r) => [r.teach_other && `${r.name} can teach: ${r.teach_other}`, r.learn_other && `${r.name} wants to learn: ${r.learn_other}`]).filter(Boolean);
+  $("#extra").hidden = !other.length; $("#others").replaceChildren(...other.map((o) => el("li", o)));
+  list();
+}
+function list() {
+  const q = $("#q").value.trim().toLowerCase(), who = $("#who").value, skill = $("#skill").value;
+  const hit = regs.filter((r) => (!who || (who === "teach" ? teaches(r) : learns(r)))
+    && (!skill || (who !== "learn" && r.teach?.includes(skill)) || (who !== "teach" && r.learn?.includes(skill)))
+    && (!q || COLS.some(([, f]) => String(f(r) ?? "").toLowerCase().includes(q))));
+  $("#shown").textContent = !regs.length ? "No registrations yet. They will appear here as students sign up." : hit.length === regs.length ? `Showing all ${regs.length}` : `Showing ${hit.length} of ${regs.length}`;
+  $("#list").replaceChildren(...hit.map((r) => {
+    const li = el("li"), digits = r.phone.replace(/\D/g, "").replace(/^0+/, "");
+    li.append(el("h3", r.name), el("p", r.class_name), el("span", COLS[3][1](r), `tag ${teaches(r) ? "teach" : ""}`));
+    for (const [h, f] of COLS.slice(4)) if (f(r) && !(h === "Learners at a time" && !teaches(r))) { const p = el("p"); p.append(el("b", `${h}: `), String(f(r))); li.append(p); }
+    li.append(Object.assign(el("a", r.phone), { href: `tel:${r.phone.replace(/[^\d+]/g, "")}` }), Object.assign(el("a", "WhatsApp"), { href: `https://wa.me/${digits.length === 10 ? "91" + digits : digits}`, target: "_blank", rel: "noopener" }), el("small", `Registered ${stamp(r.created_at)}`));
+    return li;
+  }));
+}
+for (const f of ["q", "who", "skill"]) $("#" + f).addEventListener("input", list);
+
+/* ---------- login: remembered until this tab closes ---------- */
+let token = null; try { token = sessionStorage.getItem("adda.admin"); } catch {}
+const remember = (t) => { token = t; try { t ? sessionStorage.setItem("adda.admin", t) : sessionStorage.removeItem("adda.admin"); } catch {} };
+function leave(msg) { remember(null); regs = null; $("#list").replaceChildren(); $("#tables").replaceChildren(); $("#others").replaceChildren(); $("#people").hidden = true; $("#gate").hidden = false; $("#msg").textContent = msg; }
+async function load() {
+  const all = []; // read in pages, because the database returns at most 1000 rows at a time
+  for (;;) {
+    const res = await fetch(`${db.url}/rest/v1/adda_registrations?select=*&order=id.desc&limit=500&offset=${all.length}`, { headers: { apikey: db.key, Authorization: `Bearer ${token}` } });
+    if (res.status === 401) return leave("Your login has expired. Please sign in again.");
+    if (!res.ok) throw new Error("Couldn't read registrations. Has supabase/setup.sql been run?");
+    const page = await res.json(); all.push(...page); if (page.length < 500) break;
+  }
+  regs = all; show();
+}
+const say = (err) => err instanceof TypeError ? "Couldn't reach the database. Check your connection." : err.message;
+$("#login").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("#msg").textContent = "Signing in…";
+  try {
+    if (!db.url) throw new Error("Saving is switched off in event.js.");
+    const a = await fetch(`${db.url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: db.key, "Content-Type": "application/json" }, body: JSON.stringify({ email: $("#mail").value.trim(), password: $("#pw").value }) });
+    if (!a.ok) throw new Error(a.status === 400 ? "Wrong email or password." : "Couldn't sign in. Please try again in a minute.");
+    remember((await a.json()).access_token); $("#pw").value = ""; await load();
+  } catch (err) { $("#msg").textContent = say(err); }
+});
+$("#refresh").addEventListener("click", async () => { $("#fresh").textContent = "Refreshing…"; try { await load(); } catch (err) { $("#fresh").textContent = say(err); } });
+$("#out").addEventListener("click", () => leave("Signed out."));
+if (token && db.url) load().catch((err) => { $("#msg").textContent = say(err); });
+
+$("#csv").addEventListener("click", () => {
+  const cell = (v) => { v = String(v ?? ""); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
+  const lines = [[...COLS.map(([h]) => h), "Registered at"], ...regs.map((r) => [...COLS.map(([, f]) => f(r)), r.created_at])];
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob(["\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv" })), download: "art-adda-registrations.csv" });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+}
+</script>
+</body>
+</html>
