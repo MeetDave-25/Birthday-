@@ -71,6 +71,7 @@ figure{margin:0;position:sticky;top:20px;display:grid;justify-items:center;gap:1
 #pass{width:min(100%,400px,62vh);transform:rotate(2deg);filter:none}
 figcaption{justify-content:center}
 
+footer a{margin-left:auto;padding:10px 0}
 footer.band{background:var(--deep);color:#fff;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding-block:28px}
 
 .roles{grid-template-columns:repeat(3,minmax(0,1fr))}.chips{display:flex;flex-wrap:wrap}

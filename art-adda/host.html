@@ -35,7 +35,7 @@ section.band{padding-block:40px}
 <section class="band" id="people" hidden>
   <h2 id="count"></h2>
   <ul id="tables"></ul>
-  <p class="row" style="margin-top:26px"><button type="button" id="csv">Download as CSV</button></p>
+  <p class="row" style="margin-top:26px"><button type="button" id="csv">Download as CSV</button><a class="btn" id="table" target="_blank" rel="noopener">Open the database table</a></p>
   <div class="scroll"><table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table></div>
 </section>
 </main>
@@ -45,6 +45,8 @@ section.band{padding-block:40px}
 const $ = (s) => document.querySelector(s), EV = window.EVENT, db = EV.save;
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? "", className: cls || "" });
 let regs = null;
+const ref = /^https:\/\/([a-z0-9]+)\.supabase\.co/.exec(db.url)?.[1];
+if (ref) $("#table").href = `https://supabase.com/dashboard/project/${ref}/editor`; else $("#table").remove();
 const names = (ids, other) => [...(ids || []).map((i) => EV.skills.find((s) => s.id === i)?.name || i), other].filter(Boolean).join(", ");
 const COLS = [["Name", (r) => r.name], ["Class", (r) => r.class_name], ["Phone", (r) => r.phone], ["Role", (r) => ({ teach: "Teacher", learn: "Learner", both: "Both" })[r.role]],
   ["Teaches", (r) => names(r.teach, r.teach_other)], ["Table plan", (r) => r.plan], ["Learners at a time", (r) => r.seats], ["Needs", (r) => r.needs], ["Wants to learn", (r) => names(r.learn, r.learn_other)], ["Notes", (r) => r.notes]];
@@ -66,14 +68,14 @@ $("#login").addEventListener("submit", async (e) => {
   e.preventDefault(); $("#msg").textContent = "Signing in…";
   try {
     if (!db.url) throw new Error("Saving is switched off in event.js.");
-    const a = await fetch(`${db.url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: db.anonKey, "Content-Type": "application/json" }, body: JSON.stringify({ email: $("#mail").value, password: $("#pw").value }) });
+    const a = await fetch(`${db.url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: db.key, "Content-Type": "application/json" }, body: JSON.stringify({ email: $("#mail").value, password: $("#pw").value }) });
     if (!a.ok) throw new Error("Wrong email or password.");
     const { access_token } = await a.json();
     // read in pages, because the database returns at most 1000 rows at a time
     const all = [];
     for (;;) {
-      const res = await fetch(`${db.url}/rest/v1/adda_registrations?select=*&order=id.desc&limit=500&offset=${all.length}`, { headers: { apikey: db.anonKey, Authorization: `Bearer ${access_token}` } });
-      if (!res.ok) throw new Error("Couldn't read registrations. Has supabase/art-adda.sql been run?");
+      const res = await fetch(`${db.url}/rest/v1/adda_registrations?select=*&order=id.desc&limit=500&offset=${all.length}`, { headers: { apikey: db.key, Authorization: `Bearer ${access_token}` } });
+      if (!res.ok) throw new Error("Couldn't read registrations. Has supabase/setup.sql been run?");
       const page = await res.json(); all.push(...page); if (page.length < 500) break;
     }
     regs = all; $("#pw").value = ""; $("#msg").textContent = "Signed in. Press Show registrations again to refresh."; show();

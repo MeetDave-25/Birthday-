@@ -174,7 +174,7 @@ form.addEventListener("submit", async (e) => {
   try {
     const res = await fetch(`${EV.save.url}/rest/v1/adda_registrations`, {
       method: "POST",
-      headers: { apikey: EV.save.anonKey, Authorization: `Bearer ${EV.save.anonKey}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+      headers: { apikey: EV.save.key, "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({
         name: val("name"), phone: val("phone"), class_name: val("group"), role,
         teach: T ? chosen("teach").map((s) => s.id) : [], teach_other: (T && val("teachOther")) || null,

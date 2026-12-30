@@ -1,18 +1,28 @@
 # Art Adda
 
 The event website for Art Adda: students register to teach a skill, learn one, or both, and get a badge with a rangoli they drew.
-Friday 1 January 2027, 2:00 PM onwards. No build step.
+Friday 1 January 2027, 1:00 PM onwards. No build step.
 
 - `index.html`: the website
-- `host.html`: for organisers. Who is teaching, who is learning, which tables still need a teacher, and a CSV download
-- `event.js`: **edit this** to change the date, venue, contact, skills and schedule
+- `host.html`: for organisers (linked at the bottom of the website, needs a login). Who is teaching, who is learning,
+  which skills still need a teacher, a CSV download and a link to the database table
+- `event.js`: **edit this** to change the date, time, venue, contact, skills and schedule
 
-## Before you share it
+## Where registrations go
 
-1. In `event.js`, fill in `venue` and `contact`, and check the `schedule` timings, which are suggestions.
-2. In Supabase, open **SQL Editor → New query**, paste `../supabase/art-adda.sql` and click **Run**.
+Each registration becomes a row in the `adda_registrations` table of the Supabase project named in `event.js`.
+Read them on `host.html`, or in Supabase under **Table Editor → adda_registrations**.
+
+## One-time setup in Supabase
+
+1. **SQL Editor → New query**: paste everything from `supabase/setup.sql` and click **Run**.
    Until this is done the form cannot save registrations.
-3. In Supabase, **Authentication → Sign In / Providers**, make sure "Allow new users to sign up" is **off**.
+2. **Authentication → Users → Add user → Create new user**: choose an email and password for the organisers
+   (tick *Auto Confirm User*). This is the login for `host.html`.
+3. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up".
    Any signed-in account can read the registrations, which include phone numbers.
-4. Sign in on `host.html` with the same admin email and password as the birthday notes inbox.
-   That login also opens the birthday notes, so create a separate Supabase project if someone else will use the host desk.
+
+## Put it online
+
+On Vercel: **Add New → Project**, import this repository, leave the framework as *Other* with no build command, and deploy.
+No environment variables are needed.
