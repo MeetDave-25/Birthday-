@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --color-bg: #0c0d0c;
+  --color-panel: #141614;
+  --color-raised: #1d201d;
+  --color-line: #292d29;
+  --color-edge: #6f766d;
+  --color-ink: #f1f3ee;
+  --color-mute: #a3a99f;
+  --color-lime: #c8f43a;
+  --color-partial: #64802f;
+  --color-none: #2b2f2b;
+  --color-bad: #ff8a73;
+}
+
+@layer base {
+  :root { color-scheme: dark; }
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-bg font-sans text-[15px] leading-normal text-ink antialiased; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-lime); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
+  input[type='date'], input[type='time'] { min-width: 0; }
+  input[type='number'] { appearance: textfield; }
+  ::-webkit-inner-spin-button { appearance: none; }
+}
+
+@layer components {
+  /* wide cut of the typeface, for day numbers and page titles */
+  .wide { font-stretch: 125%; font-weight: 700; letter-spacing: -0.02em; }
+  .field {
+    @apply min-h-11 w-full rounded-lg border border-edge bg-bg px-3 py-2 text-base text-ink placeholder:text-mute;
+  }
+  .btn-main, .btn-soft, .btn-bad {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold whitespace-nowrap transition-colors disabled:opacity-50;
+  }
+  .btn-main { @apply bg-lime text-bg hover:bg-[#d8fb62]; }
+  .btn-soft { @apply bg-raised text-ink hover:bg-line; }
+  .btn-bad { @apply bg-raised text-bad hover:bg-line; }
+  .icon-btn {
+    @apply grid size-11 shrink-0 place-items-center rounded-lg text-mute transition-colors hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-35;
+  }
+  .panel { @apply rounded-2xl bg-panel p-4 sm:p-5; }
+}
+
+dialog.sheet {
+  @apply m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl bg-panel p-5 text-ink sm:m-auto sm:max-w-md sm:rounded-2xl;
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+dialog.sheet::backdrop { background: rgb(0 0 0 / 0.65); }
+dialog.sheet[open] { animation: rise 0.18s ease-out; }
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } }
+@keyframes tick { 40% { transform: scale(1.15); } }
+.ticked { animation: tick 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { *, ::backdrop { animation: none !important; transition: none !important; } }
